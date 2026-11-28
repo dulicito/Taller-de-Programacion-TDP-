@@ -1,0 +1,197 @@
+{redictado tema 2-2025
+
+existen 3 robots perimetrales y 1 jefe.
+
+los perimetrales recorren un perimetro cuadrado dentro de su area, de manera coordinada y por etapas. el tamaño del lado del perimetro es calculado por el jefe(un valor aleatorio entre 1 y 9, que puede ser distinto para cada robot)
+
+en cada etapa, cada perimetral avanza juntando todas las flores del lado actual. el jefe debe informar el robot que junto mas flores en ese lado (ganador )y aquellos perdedores deberan dejar de a una las flores juntadas en (31,2). una vez que todos los perimetrales terminaron el trabajo de la etapa, podran comenzar la siguiente(es decir, el siguiente lado)
+para ello deberan sincronizarse sin intervencion del jefe
+
+el area del robot 1 es(1,1,10,10) e inicia en (1,1)
+el area del robot 2 es (11,1,20,10)e inicia en (11,1)
+el area del robot 3 es (21,1,30,10)e inicia en (21,1)
+el jefe inicia en (31,1)}
+
+programa redictadotema22025
+procesos
+{--------PROCESOS JEFE--------------------------------------------}
+  proceso enviarIDS
+  comenzar
+    EnviarMensaje(1,r1)
+    EnviarMensaje(2,r2)
+    EnviarMensaje(3,r3)
+  fin
+  
+  proceso enviarlados
+  variables
+    lado:numero
+  comenzar
+    Random(lado,1,9)
+    EnviarMensaje(lado,r1)
+    Random(lado,1,9)
+    EnviarMensaje(lado,r2)
+    Random(lado,1,9)
+    EnviarMensaje(lado,r3)
+  fin
+  
+  proceso calcularmax(E id:numero; ES idmax:numero; E cant:numero; ES max:numero)
+  comenzar
+    si (cant>max)  
+      max:= cant
+      idmax:= id
+  fin
+  
+  proceso calcularganador(ES idmax:numero)
+  variables
+    id,cant,max:numero
+  comenzar
+    max:= -999
+    repetir 3
+      RecibirMensaje(id,*)
+      si id=1
+        RecibirMensaje(cant,r1)
+      sino
+        si id=2
+          RecibirMensaje(cant,r2)
+        sino
+          RecibirMensaje(cant,r3)
+      calcularmax(id,idmax,cant,max)
+  fin
+  
+  proceso enviarmensajes(E idmax:numero)
+  comenzar
+    si idmax=1
+      EnviarMensaje(V,r1)
+      EnviarMensaje(F,r2)
+      EnviarMensaje(F,r3)
+    sino 
+      si idmax=2
+        EnviarMensaje(V,r2)
+        EnviarMensaje(F,r1)
+        EnviarMensaje(F,r3)
+      sino
+        EnviarMensaje(V,r3)
+        EnviarMensaje(F,r1)
+        EnviarMensaje(F,r2)
+  fin
+{------PROCESOS PERIMETRAL------------------------------------------}
+
+  proceso tomarflores(ES cant:numero)
+  comenzar
+    mientras HayFlorEnLaEsquina
+      tomarFlor
+      cant:= cant+1
+  fin
+  
+  proceso lado(E lado:numero; ES cant:numero)
+  comenzar
+    repetir lado
+      tomarflores(cant)
+      mover
+    tomarflores(cant)
+    derecha
+  fin
+  
+  {esq 31,2}
+  proceso depositardeauna(E cant:numero)
+  variables
+    av,ca:numero
+  comenzar
+    av:= PosAv
+    ca:= PosCa
+    repetir cant
+      BloquearEsquina(31,2)
+      Pos(31,2)
+      depositarFlor
+      Pos(av,ca)
+      LiberarEsquina(31,2)
+  fin
+  
+  proceso etapa(E id:numero; E lado:numero)
+  variables
+    cant:numero
+    ok:boolean
+  comenzar
+    cant:= 0
+    lado(lado,cant)
+    EnviarMensaje(id,rj)
+    EnviarMensaje(cant,rj)
+    RecibirMensaje(ok,rj)
+    si ~(ok)
+      depositardeauna(cant)
+  fin
+  
+  proceso barrera(E id:numero)
+  variables
+    ok:numero
+  comenzar
+    si id=1{aviso a los demas}
+      EnviarMensaje(V,r2)
+      EnviarMensaje(V,r3)
+    sino
+      si id=2
+        EnviarMensaje(V,r1)
+        EnviarMensaje(V,r3)
+      sino
+        EnviarMensaje(V,r1)
+        EnviarMensaje(V,r2)
+    {espero a los otros dos }
+    repetir 2
+      RecibirMensaje(ok,*)
+    
+  fin
+  
+areas
+  area1: AreaP(1,1,10,10)
+  area2: AreaP(11,1,20,10)
+  area3: AreaP(21,1,30,10)
+  areaJ: AreaP(31,1,31,1)
+  deposito: AreaPC(31,2,31,2)
+robots
+  {recibo id, recibo cant lado, recorro lados de perimetro
+  de forma coordinada(barrera sin jefe)
+  
+  por etapa: junto flores del lado act, envio id, envio cant y recibo v o f
+  }
+  robot perimetral
+  variables
+    id,cant:numero
+  comenzar
+    RecibirMensaje(id,rj)
+    RecibirMensaje(cant,rj)
+    etapa(id,cant) {lado 1}
+    repetir 3
+      barrera(id){sinc sin jefe}
+      etapa(id,cant){lado 2,3,4}
+  fin
+  
+  
+  {mando ids, mando lados, jefe informa por lado flores q junto mas flores en cada lado, los perdedores, deben depositar de a una las flores juntadas(de cada lado) en 31,2   }
+  robot jefe
+  variables
+    idmax:numero
+  comenzar
+    enviarIDS
+    enviarlados
+    repetir 4
+      calcularganador(idmax)
+      Informar(idmax)
+      enviarmensajes(idmax)
+  fin
+  
+variables
+  r1,r2,r3: perimetral
+  rj: jefe
+comenzar
+  AsignarArea(rj,areaJ)
+  AsignarArea(r1,area1)
+  AsignarArea(r2,area2)
+  AsignarArea(r3,area3)
+  AsignarArea(r1,deposito)
+  AsignarArea(r2,deposito)
+  AsignarArea(r3,deposito)
+  Iniciar(rj, 31,1)
+  Iniciar(r1,1,1)
+  Iniciar(r2,11,1)
+  Iniciar(r3,21,1)
+fin
