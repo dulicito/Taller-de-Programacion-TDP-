@@ -1,0 +1,202 @@
+{recuperatorio tema 1 -2023
+
+se organizo una competencia entre dos equipos: 
+papeleros derechos y floreros izquierdos, cada 
+equipo consta de dos robots
+
+los papeleros derechos deben avanzar por su avenida 
+una cantidad de pasos que calculan de manera aleatoria 
+entre 4 y 8. luego deben girar a la derecha y realizar 
+el doble de pasos realizados previamente, durante todo 
+su recorrido, deben vaciar de papeles todas las esquinas. 
+al finalizar todo el recorrido. los papeleros derechos 
+deben depositar de a uno los objetos juntados en la esquina (50,50)
+
+los floreros izquierdos deben avanzar por su avenida 
+una cantidad de pasos que calculan de manera aleatoria
+ entre 3 y 7. luego deben girar a la izquierda y realizar 
+ el doble de pasos realizados previamente. durante todo 
+ su recorrido deben vaciar de flores todas las esquinas. 
+ al finalizar todo el recorrido, los floreros izquierdos 
+ deben depositar de a uno los objetos juntados en la esquina(49,49)
+
+una vez que los dos robots de un equipo completaron sus 
+recorridos, un robot fiscalizador debera recolectar los 
+objetos depositados por ambos robots. al finalizar, el 
+fiscalizador debera informar la cantidad total de objetos 
+depositados por ambos equipos
+
+los robots del equipo papeleros derechos inician en las 
+esquinas (50,1) y (50,20) y los robots del equipo floreros 
+izquierdos inician en las esquinas(49,1) y (49,20).el 
+fiscalizador inicia en la esquina (1,1)}
+
+
+programa ejemplo
+procesos
+{----------------PROCESOS PAPELERO---------------------}
+  proceso tomarpapeles(ES papeles:numero)
+  comenzar
+    mientras HayPapelEnLaEsquina
+      tomarPapel
+      papeles:= papeles+1
+  fin
+{agarra papeles en la avenida }
+  proceso recorrerp(E pasos:numero; ES papeles:numero)
+  comenzar
+    repetir pasos
+      tomarpapeles(papeles)
+      mover
+    tomarpapeles(papeles)
+  fin
+  
+  proceso depositaren5050(E papeles:numero)
+  variables
+    av,ca:numero
+  comenzar
+    av:= PosAv
+    ca:= PosCa
+    repetir papeles
+      BloquearEsquina(50,50)
+      Pos(50,50)
+      depositarPapel
+      Pos(av,ca)
+      LiberarEsquina(50,50)
+  fin
+  
+  
+{----------------PROCESOS FLORERO-----------------------}
+  proceso tomarflores(ES flores:numero)
+  comenzar
+    mientras HayFlorEnLaEsquina
+      tomarFlor
+      flores:= flores+1
+  fin
+  
+  proceso recorrerf(E pasos:numero; ES flores:numero)
+  comenzar
+    repetir pasos
+      tomarflores(flores)
+      mover
+    tomarflores(flores)
+  fin
+  
+  proceso izquierda
+  comenzar
+    repetir 3
+      derecha
+  fin
+  
+  proceso depositaren4949(E flores:numero)
+  variables
+    av,ca:numero
+  comenzar
+    av:= PosAv
+    ca:= PosCa
+    repetir flores
+      BloquearEsquina(49,49)
+      Pos(49,49)
+      depositarFlor
+      Pos(av,ca)
+      LiberarEsquina(49,49)
+  fin
+{----------------PROCESOS FISCAL------------------------}
+
+  proceso recogerpapeles(ES total:numero)
+  comenzar
+    Pos(50,50)
+    mientras HayPapelEnLaEsquina
+      total:= total+1
+      tomarPapel
+    Pos(1,1)
+  fin
+  
+  proceso recogerflores(ES total:numero)
+  comenzar
+    Pos(49,49)
+    mientras HayFlorEnLaEsquina
+      total:= total+1
+      tomarFlor
+    Pos(1,1)
+  fin
+  
+areas
+  esquina4949: AreaPC(49,49,49,49)
+  esquina5050: AreaPC(50,50,50,50)
+  areaf: AreaP(1,1,1,1)
+  areap1: AreaP(50,1,66,9)
+  areap2: AreaP(50,20,66,28)
+  areaf1: AreaP(35,1,49,8)
+  areaf2: AreaP(35,20,49,27)
+  
+robots
+  robot papeleroderecho
+  variables
+    pasos,papeles:numero
+  comenzar
+    Random(pasos,4,8)
+    papeles:= 0
+    recorrerp(pasos,papeles){vacia papeles todas las esquinas}
+    derecha
+    pasos:= pasos*2
+    recorrerp(pasos,papeles)
+    depositaren5050(papeles)
+    EnviarMensaje(1,f){1 simboliza equipo 1}
+  fin
+  
+  robot floreroizquierdo
+  variables
+    pasos,flores:numero
+  comenzar
+    Random(pasos,3,7)
+    flores:= 0
+    recorrerf(pasos,flores)
+    izquierda
+    pasos:= pasos*2
+    recorrerf(pasos,flores)
+    depositaren4949(flores)
+    EnviarMensaje(2,f){2 simboliza equipo 2}
+  fin
+  
+  robot fiscalizador
+  variables
+    equipopapel,equipoflores,total,equipo:numero
+  comenzar
+    equipopapel:= 0
+    equipoflores:= 0
+    total:= 0
+    repetir 4
+      RecibirMensaje(equipo,*)
+      si equipo=1
+        equipopapel:= equipopapel+1
+        si equipopapel=2
+          recogerpapeles(total)
+      sino 
+        equipoflores:= equipoflores+1
+        si equipoflores=2
+          recogerflores(total)
+    Informar(total)
+  fin
+  
+variables
+  p1,p2:papeleroderecho
+  f1,f2: floreroizquierdo
+  f:fiscalizador
+comenzar
+  AsignarArea(f, areaf)
+  AsignarArea(f,esquina4949)
+  AsignarArea(f,esquina5050)
+  AsignarArea(p1,areap1)
+  AsignarArea(p1,esquina5050)
+  AsignarArea(p2,areap2)
+  AsignarArea(p2,esquina5050)
+  AsignarArea(f1,areaf1)
+  AsignarArea(f1,esquina4949)
+  AsignarArea(f2,areaf2)
+  AsignarArea(f2,esquina4949)
+  Iniciar(f,1,1)
+  Iniciar(p1,50,1)
+  Iniciar(p2,50,20)
+  Iniciar(f1,49,1)
+  Iniciar(f2,49,20)
+fin
