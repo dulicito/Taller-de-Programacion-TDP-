@@ -30,15 +30,19 @@ programa apellido_nombre
     las 9 tareas (3 por robot) sin esperar: los mensajes de un mismo
     robot llegan en orden, y cada robot recibe su tarea antes de cada
     escalon.
+
   - Esquinas: la esquina final de un escalon es la inicial del siguiente,
     asi que cada escalon procesa las esquinas a las que LLEGA. La esquina
     inicial (2,1) se procesa con la tarea del primer escalon.
+
   - Al terminar, cada robot deposita de a una las flores en (99,99) y de
     a uno los papeles en (98,98) (bloqueo por objeto), y manda al
     fiscalizador: id, flores, papeles.
+
   - El fiscalizador suma los totales de cada deposito y vacia el que tiene
     menos. Si empatan, vacia el de flores. Como ya terminaron los tres,
     no bloquea.
+    
   - AREAS: los dos depositos los usan los 3 robots y el fiscalizador
     (que puede ir a cualquiera de los dos) -> AreaC. }
 
