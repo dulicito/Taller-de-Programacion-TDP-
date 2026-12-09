@@ -1,220 +1,187 @@
-{MrStore requiere procesar las compras realizadas por sus clientes 
-durante el año 2024. 
+program ApellidoNombre;
 
-a) implementar un modulo que lea compras de productos. de cada compra 
-se lee codigo de producto, codigo de cliente, dia y mes. la lectura 
-finaliza con el codigo de cliente 0. se sugiere utilizar el modulo 
-leerCompra(). el modulo debe retornar un vector donde se almacenen 
-las compras agrupadas por mes. las compras de cada mes deben quedar 
-almacenadas en un arbol binario de busqueda ordenado por codigo de 
-producto.
+{ P49 - MrStore
+  Turno O - 16/09/2025
 
-b) implementar un modulo recursivo que reciba el vector generado en a)
-y retorne el mes con mayor cantidad de compras.
+  MrStore requiere procesar las compras realizadas por sus clientes durante el año 2024.
+  a)  Implementar un módulo que lea compras de productos. De cada compra se lee
+  código del producto, código de cliente, día y mes. La lectura finaliza con el código
+  de cliente 0. Se sugiere utilizar el módulo leerCompra(). El módulo debe retornar
+  un vector donde se almacenen las compras agrupadas por mes. Las compras de
+  cada mes deben quedar almacenadas en un árbol binario de búsqueda ordenado
+  por código de producto.
+  b)  Implementar un módulo recursivo que reciba el vector generado en a) y retorne el
+  mes con mayor cantidad de compras.
+  c)  Implementar un módulo que reciba el vector generado en a), un número de mes y
+  un código de producto, y retorne si fue comprado o no el producto ingresado en el
+  mes recibido. }
 
-c) implementar un modulo que reciba el vector generado en a), un numero
-de mes y un codigo de producto y retorne si fue comprado o no el 
-producto ingresado en el mes recibido.
+{ DECISIONES:
+  a) "Agrupadas por mes" (1..12) -> vector [1..12] de arboles. Cada arbol es un
+     ABB por codigo de producto con UNA compra por nodo; si un producto se
+     repite va a la derecha. Las 12 posiciones en nil ANTES de leer.
+     El corte es codigo de cliente = 0: se lee primero.
+  b) RECURSIVO sobre el vector (por posicion 1..12). La cantidad de compras de
+     un mes = cantidad de nodos de su arbol (recorrido completo con una funcion
+     que cuenta). El maximo se lleva en dos parametros var (cantidad y mes) y
+     una funcion del inciso devuelve solo el mes.
+  c) El mes elige la posicion del vector (acceso directo) y el producto ES la
+     clave del arbol -> se busca por un solo camino. Devuelve boolean. }
 
-nota: implementar el programa principal, que invoque a los incisos 
-a,b y c.}
-
-
-{compra es de tipo REGISTRO
-	campos: codigo_producto; codigo_cliente, dia, mes 
-	
-	corte= codigo_cliente: 0
-	
-a ) RETORNAR vector(meses) of Arbol ordenado por codigo_producto
-	
-b ) MODULO RECURSIVO
-	parametros: vector
-	usare una function
-	debe DEVOLVER mes con mayor cantidad de compras 
-	
-c ) MODULO NORMAL O RECURSIVO 
-	parametros: vector, numeromes, codigoproducto
-	retornar: si fue comprado o no el producto en el mes recibido
-	usare una function que devuelve un boolean }
-	
-program T02025;
 type
-	rangodias= 1..31;
-	rangomeses= 1..12;
-	
-	compra=Record 
-		codigo_producto:integer;
-		codigo_cliente:integer;
-		dia:rangodias;
-		mes:rangomeses;
-	end;	
-		
-	arbol=^nodoarbol;
-		nodoarbol=record
-			info: compra;
-			hi:arbol;
-			hd:arbol;
-		end;
-		
-	vector=array[rangomeses] of arbol;
-	
+  rangoMes = 1..12;
 
-{compra es de tipo REGISTRO
-	campos: codigo_producto; codigo_cliente, dia, mes 
-	
-	corte= codigo_cliente: 0
-	
-a ) RETORNAR vector(meses) of Arbol ordenado por codigo_producto}
-	
-procedure inicializarVector(var v:Vector);
+  compra = record
+             producto: integer;
+             cliente: integer;
+             dia: integer;
+             mes: rangoMes;
+           end;
+
+  arbol = ^nodoArbol;
+  nodoArbol = record
+                dato: compra;
+                HI: arbol;
+                HD: arbol;
+              end;
+
+  vectorMeses = array [rangoMes] of arbol;
+
+
+{ ============================================================
+  MODULOS AUXILIARES (reutilizables)
+  ============================================================ }
+
+{ Genera una compra al azar. Primero el cliente, que es el corte. }
+procedure leerCompra (var c: compra);
+begin
+  c.cliente:= random(300);                     { 0..299: puede salir el 0 }
+  if (c.cliente <> 0) then
+  begin
+    c.producto:= random(100) + 1;              { rango chico para que se repitan }
+    c.dia:= random(31) + 1;
+    c.mes:= random(12) + 1;
+  end;
+end;
+
+procedure InicializarVector (var v: vectorMeses);
 var
-	i:integer;
+  m: rangoMes;
 begin
-	for i:= 1 to 12 do 
-		v[i]:= nil;
+  for m:= 1 to 12 do
+    v[m]:= nil;
 end;
 
-procedure leerCompra (var c:compra);
+{ ABB por codigo de producto, repetidos a la derecha }
+procedure InsertarArbol (var a: arbol; c: compra);
 begin
-	c.codigo_cliente:= random(100);
-	if (c.codigo_cliente <> 0 )then begin
-		c.codigo_producto:= random(100)+1;
-		c.dia:= random(31)+1;
-		c.mes:= random(12)+1;
-	end;
+  if (a = nil) then
+  begin
+    new(a);
+    a^.dato:= c;
+    a^.HI:= nil;
+    a^.HD:= nil;
+  end
+  else if (c.producto < a^.dato.producto) then
+    InsertarArbol(a^.HI, c)
+  else
+    InsertarArbol(a^.HD, c);
 end;
 
-procedure agregarNodoArbol(var a:Arbol; c:compra);
+{ Cantidad de nodos del arbol (recorrido completo) }
+function Contar (a: arbol): integer;
 begin
-	if (a=nil)then begin
-		new(a);
-		a^.info.codigo_cliente:= c.codigo_cliente;
-		a^.info.codigo_producto:= c.codigo_producto;
-		a^.info.dia:= c.dia;
-		a^.info.mes:= c.mes;
-		a^.hi:= nil;
-		a^.hd:= nil
-	end 
-	else if (c.codigo_producto < a^.info.codigo_producto)then agregarNodoArbol(a^.hi,c)
-		else if (c.codigo_producto > a^.info.codigo_producto)then agregarNodoArbol(a^.hd,c);
+  if (a = nil) then
+    Contar:= 0
+  else
+    Contar:= 1 + Contar(a^.HI) + Contar(a^.HD);
 end;
 
-procedure cargarVector(var v:Vector);
+{ RECURSIVO sobre el vector: desde la posicion pos hasta 12,
+  actualiza el maximo (cantidad y mes) }
+procedure MaximoRecursivo (v: vectorMeses; pos: integer; var maxCant, maxMes: integer);
 var
-	c:compra;
+  cant: integer;
 begin
-	leerCompra(c);
-	while (c.codigo_cliente <>0)do begin
-		agregarNodoArbol(v[c.mes],c);
-		leerCompra(c);
-	end;
+  if (pos <= 12) then
+  begin
+    cant:= Contar(v[pos]);
+    if (cant > maxCant) then
+    begin
+      maxCant:= cant;
+      maxMes:= pos;
+    end;
+    MaximoRecursivo(v, pos + 1, maxCant, maxMes);
+  end;
 end;
 
-{b ) MODULO RECURSIVO
-	parametros: vector
-	usare una function
-	debe DEVOLVER mes con mayor cantidad de compras }
-	
-procedure recorrerPos(a:Arbol; var cant:integer);
+{ Busca un producto bajando por un solo camino }
+function Buscar (a: arbol; prod: integer): boolean;
 begin
-	if (a <> nil)then begin
-		recorrerPos(a^.hi,cant);
-		
-		cant:= cant + 1;
-		
-		recorrerPos(a^.hi,cant);
-	end;
+  if (a = nil) then
+    Buscar:= false
+  else if (prod = a^.dato.producto) then
+    Buscar:= true
+  else if (prod < a^.dato.producto) then
+    Buscar:= Buscar(a^.HI, prod)
+  else
+    Buscar:= Buscar(a^.HD, prod);
 end;
 
-function mesMax(v:Vector; max:integer;i:integer):integer;
+
+{ ============================================================
+  MODULOS DE LOS INCISOS
+  ============================================================ }
+
+{ Inciso a }
+procedure CargarCompras (var v: vectorMeses);
 var
-	actual:arbol; cant:integer;
+  c: compra;
 begin
-
-	if i <>0 then begin
-		actual:= v[i]; cant:= 0;
-		recorrerPos(actual,cant);
-		if (cant > max)then 
-			max:= cant;
-		mesMax(v,max,i-1);
-	end;
-	mesMax:= max;
+  InicializarVector(v);
+  leerCompra(c);
+  while (c.cliente <> 0) do
+  begin
+    InsertarArbol(v[c.mes], c);
+    leerCompra(c);
+  end;
 end;
 
-{c ) MODULO NORMAL O RECURSIVO 
-	parametros: vector, numeromes, codigoproducto
-	retornar: si fue comprado o no el producto en el mes recibido
-	usare una function que devuelve un boolean }
-	
-procedure recorrerArbol(a:Arbol; var ok:boolean;cod:integer);
-begin
-	if (a<> nil) then begin
-		if (ok = false)then begin 
-			recorrerArbol(a^.hi,ok,cod);
-		
-			if (a^.info.codigo_producto = cod)then
-				ok:= true;
-		
-			recorrerArbol(a^.hd,ok,cod);
-		end;
-	end;
-end;
-
-function seEncontro(v:vector; num_mes,cod_prod:integer):boolean;
+{ Inciso b }
+function MesMasCompras (v: vectorMeses): integer;
 var
-	actual:arbol; ok:boolean;
+  maxCant, maxMes: integer;
 begin
-	actual:= v[num_mes];
-	ok:= false;
-	recorrerArbol(actual,ok,cod_prod);
-	seEncontro:= ok; 
+  maxCant:= -1;
+  maxMes:= 0;
+  MaximoRecursivo(v, 1, maxCant, maxMes);
+  MesMasCompras:= maxMes;
 end;
 
-{----------------------------------------------------------------------}
-	
-procedure imprimirArbol(a:arbol);
+{ Inciso c }
+function FueComprado (v: vectorMeses; mes: rangoMes; prod: integer): boolean;
 begin
-	if (a<> nil)then begin
-		imprimirArbol(a^.hi);
-		
-		writeln('codigo del producto: ',a^.info.codigo_producto);
-		writeln('codigo del cliente: ',a^.info.codigo_cliente);
-		writeln('dia: ',a^.info.dia);
-		writeln('mes: ',a^.info.mes);
-
-		imprimirArbol(a^.hd);
-	end;
+  FueComprado:= Buscar(v[mes], prod);
 end;
 
-procedure imprimirVector(v:Vector);
+
+{ ==================== Programa principal ==================== }
 var
-	i:integer; actual:arbol;
+  v: vectorMeses;
+  mes, prod: integer;
 begin
-	for i:= 1 to 12 do begin
-		writeln('Mes nro: ',i);
-		actual:= v[i];
-		imprimirArbol(actual);
-		writeln('-----------------------------------------------------');
-	end;
-end;
-{----------------------------------------------------------------------}
-var
-	v:Vector; max,cod_prod,num_mes:integer; pos:integer;
-begin
-	//INCISO A 
-	randomize;
-	inicializarVector(v);
-	cargarVector(v);
-	imprimirVector(v); //USADO SOLO PARA VERIFICAR
-	
-	//INCISO B 
-	max:= -999; pos:= 12;
-	writeln('El mes con mayor cantidad de compras es: ',mesMax(v,max,pos));
-	
-	//INCISO C 
-	writeln('Ingrese un codigo de producto: ');readln(cod_prod);
-	writeln('Ingrese un mes(entre 1 y 12): '); readln(num_mes);
-	if (seEncontro(v,num_mes,cod_prod))then
-		writeln('El producto fue comprado')
-	else writeln('no fue comprado.');
+  randomize;
+
+  CargarCompras(v);                                           { a }
+
+  writeln('Mes con mas compras: ', MesMasCompras(v));         { b }
+
+  write('Ingrese un mes (1..12): ');
+  readln(mes);
+  write('Ingrese un codigo de producto: ');
+  readln(prod);
+  if FueComprado(v, mes, prod) then                           { c }
+    writeln('El producto ', prod, ' se compro en el mes ', mes)
+  else
+    writeln('El producto ', prod, ' NO se compro en el mes ', mes);
 end.

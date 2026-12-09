@@ -1,248 +1,250 @@
-{el supermercado GranVariedad necesita un sistema para procesar la 
-informacion de sus ventas. de cada venta se conoce: dni de cliente, 
-codigo de sucursal(1 a 10), numero de factura y monto.
+program ApellidoNombre;
 
-a) implementar un modulo que lea informacion de las ventas (la lectura
-finaliza al ingresar dni de cliente 0) y retorne:
+{ P40 - Supermercado GranVariedad
+  Turno E - 16/09/2025
 
-i. una estructura de datos eficiente para la busqueda por dni de 
-cliente. para cada dni debe almacenarse una lista de todas sus compras
-(numero de factura y monto)
+  El supermercado GranVariedad necesita un sistema para procesar la información de
+  sus ventas. De cada venta se conoce: DNI de cliente, código de sucursal (1 a 10),
+  número de factura y monto.
+  a)  Implementar un módulo que lea información de las ventas (la lectura finaliza al
+  ingresar DNI de cliente 0) y retorne:
+  i.  Una estructura de datos eficiente para la búsqueda por DNI de cliente. Para
+  cada DNI debe almacenarse una lista de todas sus compras (número de
+  factura y monto).
+  ii.  Una estructura de datos que almacene la cantidad de ventas de cada sucursal.
+  b)  Realizar un módulo que reciba la estructura generada en el inciso a) i., un monto y
+  un DNI. El módulo debe retornar la cantidad de facturas cuyo monto es superior al
+  monto ingresado para el DNI ingresado.
+  c)  Realizar un módulo recursivo que reciba la estructura generada en inciso a) ii. y
+  retorne el código de sucursal con mayor cantidad de ventas. }
 
-ii. una estructura de datos que almacene la cantidad de ventas de cada
-sucursal
+{ DECISIONES:
+  a) UN solo modulo que lee y arma las DOS estructuras (dos parametros var):
+     i.  "Eficiente para la busqueda por DNI" -> ABB por DNI, con UN nodo por
+         cliente y la lista de sus compras (arbol de listas). En la lista se
+         guarda solo lo que pide: numero de factura y monto.
+     ii. "Cantidad de ventas de cada sucursal" (1..10) -> vector contador
+         [1..10] en 0 antes de leer; por cada venta se suma 1 en su sucursal.
+     El corte es DNI = 0: se lee primero.
+  b) El DNI ES la clave -> se busca por un solo camino. El monto NO es la
+     clave: se recorre la lista entera de ese cliente contando las facturas
+     con monto > al ingresado ("superior" = estrictamente mayor).
+     Si el DNI no existe, la cantidad es 0.
+  c) RECURSIVO sobre el vector (por posicion 1..10). El maximo se lleva en dos
+     parametros var (cantidad y sucursal) y una funcion del inciso devuelve
+     solo el codigo de sucursal. }
 
-b) realizar un modulo que reciba la estructura generada en el inciso
-a) i., un monto y un dni. el modulo debe retornar la cantidad de 
-facturas cuyo monto es superior al monto ingresador para el dni 
-ingresado.
-
-c) realizar un modulo recursivo que reciba la estructura generada en el 
-inciso a) ii., y retorne el codigo de sucursal con mayor cantidad de
-ventas.
-
-nota: implementar el programa principal que invoque a los incisos a,b y c.}
-
-{ venta de tipo REGISTRO
-	campos: dni_cliente, cod_sucu:rangosucu(1..10), num_factura y monto
-	
-a) leo ventas 
-	corte= dni_cliente = 0
-	retornar: 
-		*arbol ordenado por dni_cliente 
-			campos: dni_cliente y una listaConmpra(numfact y monto)
-		*vector (1..10) de tipo enteros(inicializar previamente)
-		
-b) parametros: arbol, un monto y un dni
-	retornar: cantidad de facturas del dni ingresado cuyo monto sea superior
-			  al monto ingresado por parametro 
-	utilizo una funcion
-	
-c) Function RECURSIVO 
-	parametros: vector, max
-	debe devolver: codigo de sucursal con max cantidad de ventas }
-
-program TE2025;
-const
-	maxsucu=10;
 type
-	rangosucursal=1..maxsucu;
-	
-	venta=record
-		dni_cliente:integer;
-		cod_sucu:rangosucursal;
-		num_factura:integer;
-		monto:real;
-	end;
-	
-	factura=record
-		numfact:integer;
-		monto:real;
-	end;
-	
-	lista=^nodolista;
-		nodolista=record
-			info:factura;
-			sig:lista;
-		end;
-		
-	cliente=record
-		dni_cliente:integer;
-		compras:lista;
-	end;
-	
-	arbol=^nodoarbol; // INCISO A. i 
-		nodoarbol=record
-			info: cliente;
-			hi:arbol;
-			hd:arbol;
-		end;
-		
-	vector=array[rangosucursal]of integer; //INCISO B. ii
+  rangoSuc = 1..10;
 
-{ venta de tipo REGISTRO
-	campos: dni_cliente, cod_sucu:rangosucu(1..10), num_factura y monto
-	
-a) leo ventas 
-	corte= dni_cliente = 0
-	retornar: 
-		*arbol ordenado por dni_cliente 
-			campos: dni_cliente y una listaConmpra(numfact y monto)
-		*vector (1..10) de tipo enteros(inicializar previamente)}
-		
-procedure inicializarVector(var v:vector);
+  { Lo que se lee }
+  venta = record
+            dni: integer;
+            sucursal: rangoSuc;
+            factura: integer;
+            monto: real;
+          end;
+
+  { Lo que se guarda en la lista }
+  compra = record
+             factura: integer;
+             monto: real;
+           end;
+
+  lista = ^nodoLista;
+  nodoLista = record
+                dato: compra;
+                sig: lista;
+              end;
+
+  infoCliente = record
+                  dni: integer;
+                  compras: lista;
+                end;
+
+  arbol = ^nodoArbol;
+  nodoArbol = record
+                dato: infoCliente;
+                HI: arbol;
+                HD: arbol;
+              end;
+
+  vectorSuc = array [rangoSuc] of integer;
+
+
+{ ============================================================
+  MODULOS AUXILIARES (reutilizables)
+  ============================================================ }
+
+{ Genera una venta al azar. Primero el DNI, que es el corte. }
+procedure leerVenta (var v: venta);
+begin
+  v.dni:= random(300);                         { 0..299: puede salir el 0 }
+  if (v.dni <> 0) then
+  begin
+    v.sucursal:= random(10) + 1;
+    v.factura:= random(10000) + 1;
+    v.monto:= random(100000) / 100 + 100;
+  end;
+end;
+
+procedure AgregarAdelante (var L: lista; c: compra);
 var
-	i:integer;
+  nuevo: lista;
 begin
-	for i:= 1 to maxsucu do 
-		v[i]:= 0;
+  new(nuevo);
+  nuevo^.dato:= c;
+  nuevo^.sig:= L;
+  L:= nuevo;
 end;
 
-procedure leerVenta(var p:venta);
-begin
-	p.dni_cliente:= random(50);
-	if (p.dni_cliente <>0)then begin
-		p.cod_sucu:= random(10)+1;
-		p.num_factura:= random(500)+1;
-		p.monto:= random(600)+1;
-	end;
-end;
-		
-procedure agregarNodoLista(var l:lista; p:venta);
-var
-	aux:lista;
-begin
-	new(aux);
-	aux^.info.numfact:= p.dni_cliente;
-	aux^.info.monto:= p.monto;
-	aux^.sig:= l;
-	l:= aux;
-end;
-
-procedure agregarNodoArbol(var a:arbol; p:venta);
-begin
-	if (a=nil)then begin
-		new(a);
-		a^.info.dni_cliente:= p.dni_cliente;
-		a^.info.compras:= nil;
-		agregarNodoLista(a^.info.compras,p);
-		a^.hi:= nil;
-		a^.hd:= nil 
-	end
-	else if (p.dni_cliente < a^.info.dni_cliente)then agregarNodoArbol(a^.hi,p)
-		else if (p.dni_cliente > a^.info.dni_cliente)then agregarNodoArbol(a^.hd,p)
-			else agregarNodoLista(a^.info.compras,p);
-end;
-
-procedure cargarEstructuras(var a:arbol; var v:Vector);
-var 
-	p:Venta;
-begin
-	leerVenta(p);
-	while(p.dni_cliente <> 0)do begin
-		agregarNodoArbol(a,p);
-		v[p.cod_sucu]:= v[p.cod_sucu] + 1;
-		leerVenta(p);
-	end;
-end;		
-
-
-{b) parametros: arbol, un monto y un dni
-	retornar: cantidad de facturas del dni ingresado cuyo monto sea superior
-			  al monto ingresado por parametro 
-	utilizo una funcion
-	* 
-explicacion: 
-
-Caso base → si el árbol está vacío, devuelvo 0.
-
-Encontré el DNI → recorro la lista de compras, cuento cuántas facturas tienen monto > montoIngresado.
-
-DNI menor → sigo buscando en el hijo izquierdo.
-
-DNI mayor → sigo buscando en el hijo derecho.
-*  }
-	
-function cantfacturas(a: arbol; monto: real ; dniBuscado: integer): integer;
-var
-  actual: lista;  
-  cant: integer;
+{ Arbol de listas por DNI: si el cliente existe, agrega la compra a su lista;
+  si no existe, crea el nodo con la lista vacia y le agrega la compra }
+procedure InsertarArbol (var a: arbol; dni: integer; c: compra);
 begin
   if (a = nil) then
-    cantfacturas := 0
-  else if (dniBuscado = a^.info.dni_cliente) then
   begin
-    { Encontré el cliente, recorro su lista de compras }
-    cant := 0;
-    actual := a^.info.compras;
-    while (actual <> nil) do
-    begin
-      if (actual^.info.monto > monto) then
-        cant := cant + 1;
-      actual := actual^.sig;
-    end;
-    cantfacturas := cant;
+    new(a);
+    a^.dato.dni:= dni;
+    a^.dato.compras:= nil;
+    AgregarAdelante(a^.dato.compras, c);
+    a^.HI:= nil;
+    a^.HD:= nil;
   end
-  else if (dniBuscado < a^.info.dni_cliente) then
-    cantfacturas := cantfacturas(a^.hi, monto, dniBuscado)
+  else if (dni = a^.dato.dni) then
+    AgregarAdelante(a^.dato.compras, c)
+  else if (dni < a^.dato.dni) then
+    InsertarArbol(a^.HI, dni, c)
   else
-    cantfacturas := cantfacturas(a^.hd, monto, dniBuscado);
+    InsertarArbol(a^.HD, dni, c);
 end;
 
-
-	
-{c) Function RECURSIVO 
-	parametros: vector, max
-	debe devolver: codigo de sucursal con max cantidad de ventas }	
-function sucursalmax(v:Vector; max:integer;pos:integer):integer;
-begin
-	if (pos <>0)then begin 
-		if (v[pos] > max)then
-			max:= v[pos];
-		sucursalmax(v,max,pos-1);
-	end;
-	sucursalmax:= max;
-end;
-
-{---------------------------------------------------------------------}
-procedure imprimirVector(v:Vector);
+procedure InicializarVector (var v: vectorSuc);
 var
-	i:integer;
+  s: rangoSuc;
 begin
-	for i:= 1 to 10 do 
-		writeln('El valor de la posicion: ',i,' es: ',v[i]);
+  for s:= 1 to 10 do
+    v[s]:= 0;
 end;
 
-
-procedure imprimirArbol(a:Arbol);
+{ Busca un DNI bajando por un solo camino. Devuelve nil si no existe. }
+function Buscar (a: arbol; dni: integer): arbol;
 begin
-	if (a <> nil)then begin 
-		imprimirArbol(a^.hi);
-		writeln('dni del cliente:',a^.info.dni_cliente);
-		writeln('numero de factura: ',a^.info.compras^.info.numfact);
-		writeln('monto: ',a^.info.compras^.info.monto:0:2);
-		writeln('-------------------------------------------------');
-		imprimirArbol(a^.hd);
-	end;
+  if (a = nil) then
+    Buscar:= nil
+  else if (dni = a^.dato.dni) then
+    Buscar:= a
+  else if (dni < a^.dato.dni) then
+    Buscar:= Buscar(a^.HI, dni)
+  else
+    Buscar:= Buscar(a^.HD, dni);
 end;
 
-{----------------------------------------------------------------------}
+{ Cuenta las compras con monto > m recorriendo TODA la lista }
+function ContarMayores (L: lista; m: real): integer;
 var
-	a:arbol; v:vector; dni:integer; monto:real; max:integer;pos:integer;
+  cant: integer;
 begin
-	// INCISO A 
-	a:= nil;
-	inicializarVector(v);
-	cargarEstructuras(a,v);
-	imprimirArbol(a); //SOLO PARA VERIFICAR
-	imprimirVector(v); //SOLO PARA VERIFICAR 
-	
-	//INCISO B 	
-	writeln('ingrese un DNI: '); readln(dni);
-	writeln('Ingrese un monto: ');readln(monto);
-	writeln('La cantidad de facturas del dni ingresado con monto superior al ingresado es de: ',cantfacturas(a,monto,dni));
+  cant:= 0;
+  while (L <> nil) do
+  begin
+    if (L^.dato.monto > m) then
+      cant:= cant + 1;
+    L:= L^.sig;
+  end;
+  ContarMayores:= cant;
+end;
 
-	//INCISO C 
-	max:= -999; pos:= 10;
-	writeln('el codigo de sucursal con mayor cantidad de ventas es: ',sucursalmax(v,max,pos));
+{ RECURSIVO sobre el vector: desde la posicion pos hasta 10,
+  actualiza el maximo (cantidad y sucursal) }
+procedure MaximoRecursivo (v: vectorSuc; pos: integer; var maxCant, maxSuc: integer);
+begin
+  if (pos <= 10) then
+  begin
+    if (v[pos] > maxCant) then
+    begin
+      maxCant:= v[pos];
+      maxSuc:= pos;
+    end;
+    MaximoRecursivo(v, pos + 1, maxCant, maxSuc);
+  end;
+end;
+
+procedure InformarVector (v: vectorSuc);
+var
+  s: rangoSuc;
+begin
+  for s:= 1 to 10 do
+    writeln('  Sucursal ', s, ': ', v[s], ' ventas');
+end;
+
+
+{ ============================================================
+  MODULOS DE LOS INCISOS
+  ============================================================ }
+
+{ Inciso a: arma las DOS estructuras en la misma lectura }
+procedure CargarVentas (var a: arbol; var vs: vectorSuc);
+var
+  ven: venta;
+  c: compra;
+begin
+  a:= nil;
+  InicializarVector(vs);
+  leerVenta(ven);
+  while (ven.dni <> 0) do
+  begin
+    c.factura:= ven.factura;
+    c.monto:= ven.monto;
+    InsertarArbol(a, ven.dni, c);                          { i }
+    vs[ven.sucursal]:= vs[ven.sucursal] + 1;               { ii }
+    leerVenta(ven);
+  end;
+end;
+
+{ Inciso b }
+function FacturasMayores (a: arbol; m: real; dni: integer): integer;
+var
+  nodo: arbol;
+begin
+  nodo:= Buscar(a, dni);
+  if (nodo = nil) then
+    FacturasMayores:= 0
+  else
+    FacturasMayores:= ContarMayores(nodo^.dato.compras, m);
+end;
+
+{ Inciso c }
+function SucursalMasVentas (vs: vectorSuc): integer;
+var
+  maxCant, maxSuc: integer;
+begin
+  maxCant:= -1;
+  maxSuc:= 0;
+  MaximoRecursivo(vs, 1, maxCant, maxSuc);
+  SucursalMasVentas:= maxSuc;
+end;
+
+
+{ ==================== Programa principal ==================== }
+var
+  a: arbol;
+  vs: vectorSuc;
+  m: real;
+  dni: integer;
+begin
+  randomize;
+
+  CargarVentas(a, vs);                                        { a }
+  writeln('Ventas por sucursal:');
+  InformarVector(vs);
+
+  write('Ingrese un monto: ');
+  readln(m);
+  write('Ingrese un DNI: ');
+  readln(dni);
+  writeln('Facturas del DNI ', dni, ' con monto superior a ', m:0:2, ': ',
+          FacturasMayores(a, m, dni));                        { b }
+
+  writeln('Sucursal con mas ventas: ', SucursalMasVentas(vs)); { c }
 end.

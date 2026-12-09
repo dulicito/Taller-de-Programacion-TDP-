@@ -1,256 +1,256 @@
-{Latam necesita procesar los pasajes vendidos en agosto de 2025. de cada 
-pasaje se conoce el codigo de vuelo,dia dni del cliente, codigo ciudad 
-destino y monto del pasaje
+program ApellidoNombre;
 
-a) implementar un modulo que lea pasajes, genere y retorne un arbol 
-binario de busqueda por codigo de ciudad destino y almacene una lista 
-con los pasajes(codigo de vuelo, dni del cliente y monto del pasaje) 
-correspondientes. la lectura finaliza con dni 0. se sugiere utilizar el 
-modulo leerPasaje().
+{ P39 - Latam - pasajes agosto 2025
+  Turno D - 17/09/2025
 
-b) implementar un modulo que reciba la estructura generada en a), dos
-codigos y un valor entero. el modulo debe retornar la cantidad de vuelos 
-que realizo el cliente con dni igual al valor ingresado cuyo codigo de 
-destino esta entre los dos codigos ingresados(no incluirlos)
+  Latam necesita procesar los pasajes vendidos en agosto de 2025. De cada pasaje se
+  conoce el código de vuelo, día, dni del cliente, código ciudad destino y monto del
+  pasaje.
+  a)  Implementar un módulo que lea pasajes, genere y retorne un árbol binario de
+  búsqueda por código de ciudad destino y que almacene una lista con los pasajes
+  (código de vuelo, dni del cliente y monto del pasaje) correspondientes. La lectura
+  finaliza con dni 0. Se sugiere utilizar el módulo leerPasaje().
+  b)  Implementar un módulo que reciba la estructura generada en a), dos códigos y un
+  valor entero. El módulo debe retornar la cantidad de vuelos que realizó el cliente
+  con DNI igual al valor ingresado cuyo código de destino está entre los dos códigos
+  ingresados (no incluirlos).
+  c)  Realizar un módulo que reciba la estructura generada en a). El módulo debe
+  retornar el monto total acumulado en cada día del mes. }
 
-c) realizar un modulo que reciba la estructura generada en a). el modulo 
-debe retornar el monto total acumulado en cada dia del mes
+{ DECISIONES:
+  a) ABB por codigo de ciudad destino, con UN nodo por ciudad y la lista de
+     sus pasajes (arbol de listas). El corte es dni = 0: se lee primero.
+     ACLARACION: el enunciado dice que la lista guarda vuelo, dni y monto, pero
+     el inciso c) necesita el DIA y recibe solo la estructura de a). Sin el dia
+     el inciso c) es imposible, por eso el pasaje guardado tambien lleva el dia.
+  b) La ciudad destino ES la clave y el rango NO incluye los extremos
+     -> poda con <= y >=. El dni NO es la clave: en cada ciudad del rango se
+     recorre su lista entera contando los pasajes de ese dni.
+  c) El dia NO es la clave -> recorrido COMPLETO del arbol y de cada lista.
+     "Monto acumulado en cada dia" -> vector acumulador [1..31] de reales
+     (agosto tiene 31 dias), en 0 antes de recorrer. }
 
-nota: implementar el programa principal que invoque a los incisos a,b y c 
-
-
-pasaje es de tipo REGISTRO
-	campos: codigo_vuelo, dia; dni_cliente; codigo_ciudad; monto_pasaje
-	
-a ) RETORNAR un ARBOL ordenado por codigo_ciudad 
-		campos: codigo_ciudad y listaPasajes(codigo_vuelo, dni_cliente,monto_pasaje,dia)
-	corte: dni = 0
-	
-b ) parametros: arbol, codigo1,codigo2, valor
-	retornar: cant vuelos que realizo el cliente con dni = valor con codigo_vuelo entre codigo1 y codigo2 (no incluirlos)
-	usar FUNCTION
-	
-c) parametros: arbol
-	retornar: vector( de 1 a 31), vector acumulador 
-		monto total acumulado en cada dia del mes} 
-		
-program TD2025;
 type
-	rangodias= 1..31;
-	
-	pasaje= record
-		codigo_vuelo:integer;
-		dia:rangodias;
-		dni_cliente:integer;
-		codigo_ciudad:integer;
-		monto_pasaje:real;
-	end;
-	
-	pasajes=Record
-		codigo_vuelo:integer;
-		dni_cliente:integer;
-		monto_pasaje:real;
-		dia:integer;
-	end;
-	
-	lista=^nodolista;
-		nodolista=record
-			info:pasajes;
-			sig:lista;
-		end;
-		
-	ciudad=record
-		codigo_ciudad:integer;
-		pasajes:lista;
-	end;
-	
-	arbol=^nodoarbol; //INCISO A
-		nodoarbol=Record
-			info:ciudad;
-			hi:arbol;
-			hd:Arbol;
-		end;
+  rangoDia = 1..31;
 
-	vector=Array[rangodias]of real; //INCISO C 
+  { Lo que se lee }
+  pasajeLeido = record
+                  vuelo: integer;
+                  dia: rangoDia;
+                  dni: integer;
+                  ciudad: integer;
+                  monto: real;
+                end;
 
-{pasaje es de tipo REGISTRO
-	campos: codigo_vuelo, dia; dni_cliente; codigo_ciudad; monto_pasaje
-	
-a ) RETORNAR un ARBOL ordenado por codigo_ciudad 
-		campos: codigo_ciudad y listaPasajes(codigo_vuelo, dni_cliente,monto_pasaje)
-	corte: dni = 0}
-	
+  { Lo que se guarda en la lista (sin la ciudad, que ya esta en el nodo) }
+  pasaje = record
+             vuelo: integer;
+             dni: integer;
+             monto: real;
+             dia: rangoDia;              { necesario para el inciso c) }
+           end;
 
-procedure leerPasaje(var p:pasaje);
+  lista = ^nodoLista;
+  nodoLista = record
+                dato: pasaje;
+                sig: lista;
+              end;
+
+  infoCiudad = record
+                 ciudad: integer;
+                 pasajes: lista;
+               end;
+
+  arbol = ^nodoArbol;
+  nodoArbol = record
+                dato: infoCiudad;
+                HI: arbol;
+                HD: arbol;
+              end;
+
+  { Estructura del inciso c) }
+  vectorDias = array [rangoDia] of real;
+
+
+{ ============================================================
+  MODULOS AUXILIARES (reutilizables)
+  ============================================================ }
+
+{ Genera un pasaje al azar. Primero el dni, que es el corte. }
+procedure leerPasaje (var p: pasajeLeido);
 begin
-	p.dni_cliente:= random(80);
-	if (p.dni_cliente <>0)then begin
-		p.codigo_vuelo:= random(70)+1;
-		p.dia:= random(31)+1;
-		p.codigo_ciudad:=random(90)+1;
-		p.monto_pasaje:= random(90)+1;
-	end;
-end;
-	
-procedure agregarNodoLista(var l:lista; p:pasaje);
-var	
-	aux:lista;
-begin
-	new(aux);
-	aux^.info.codigo_vuelo:= p.codigo_vuelo;
-	aux^.info.dni_cliente:= p.dni_cliente;
-	aux^.info.monto_pasaje:= p.monto_pasaje;
-	aux^.info.dia:= p.dia;
-	aux^.sig:= l;
-	l:= aux;
-
+  p.dni:= random(300);                         { 0..299: puede salir el 0 }
+  if (p.dni <> 0) then
+  begin
+    p.vuelo:= random(100) + 1;
+    p.dia:= random(31) + 1;
+    p.ciudad:= random(20) + 1;                 { rango chico para que se repitan }
+    p.monto:= random(100000) / 100 + 1000;
+  end;
 end;
 
-procedure agregarNodoArbol (var a:arbol; p:pasaje);
-begin
-	if (a = nil)then begin
-		new(a);
-		a^.info.codigo_ciudad:= p.codigo_ciudad;
-		a^.info.pasajes:= nil;
-		agregarNodoLista(a^.info.pasajes,p);
-		a^.hi:= nil;
-		a^.hd:= nil
-	end
-	else if (p.codigo_ciudad < a^.info.codigo_ciudad)then agregarNodoArbol(a^.hi,p)
-		else if (p.codigo_ciudad > a^.info.codigo_ciudad)then agregarNodoArbol(a^.hd,p)
-			else agregarNodoLista(a^.info.pasajes,p);
-end;
-
-procedure cargarEstructura(var a:Arbol);
+procedure AgregarAdelante (var L: lista; p: pasaje);
 var
-	p:pasaje;
+  nuevo: lista;
 begin
-	leerPasaje(p);
-	while (p.dni_cliente <> 0)do begin
-		agregarNodoArbol(a,p);
-		leerPasaje(p);
-	end;
-end;
-{b ) parametros: arbol, codigo1,codigo2, valor
-	retornar: cant vuelos que realizo el cliente con dni = valor con codigo_vuelo entre codigo1 y codigo2 (no incluirlos)
-	usar FUNCTION}
-	
-	
-function entreValores( codigovuelo:integer; cod1,cod2:integer):boolean;
-begin
-	entreValores:= (codigovuelo >cod1)and (codigovuelo<cod2);
+  new(nuevo);
+  nuevo^.dato:= p;
+  nuevo^.sig:= L;
+  L:= nuevo;
 end;
 
-function cantVuelos(a:Arbol;cod1,cod2:integer; valor:integer):integer;
+{ Arbol de listas por ciudad: si la ciudad existe, agrega el pasaje a su lista;
+  si no existe, crea el nodo con la lista vacia y le agrega el pasaje }
+procedure InsertarArbol (var a: arbol; ciudad: integer; p: pasaje);
+begin
+  if (a = nil) then
+  begin
+    new(a);
+    a^.dato.ciudad:= ciudad;
+    a^.dato.pasajes:= nil;
+    AgregarAdelante(a^.dato.pasajes, p);
+    a^.HI:= nil;
+    a^.HD:= nil;
+  end
+  else if (ciudad = a^.dato.ciudad) then
+    AgregarAdelante(a^.dato.pasajes, p)
+  else if (ciudad < a^.dato.ciudad) then
+    InsertarArbol(a^.HI, ciudad, p)
+  else
+    InsertarArbol(a^.HD, ciudad, p);
+end;
+
+{ Cuenta los pasajes de un dni recorriendo TODA la lista }
+function ContarDni (L: lista; dni: integer): integer;
 var
-	actual:lista;
+  cant: integer;
 begin
-	if (a = nil)then 
-		cantVuelos:= 0
-		
-		
-	else begin
-		cantVuelos:= cantVuelos(a^.hi,cod1,cod2,valor);
-		
-		actual:=  a^.info.pasajes;
-		while (actual <> nil )do begin
-			if (actual^.info.dni_cliente = valor) and entreValores(actual^.info.codigo_vuelo,cod1,cod2)then 
-				cantVuelos:= cantVuelos+1;
-			actual:= actual^.sig;
-		end;
-		
-		cantVuelos:= cantVuelos+cantVuelos(a^.hd,cod1,cod2,valor);
-	end;
-	
+  cant:= 0;
+  while (L <> nil) do
+  begin
+    if (L^.dato.dni = dni) then
+      cant:= cant + 1;
+    L:= L^.sig;
+  end;
+  ContarDni:= cant;
 end;
 
-{c) parametros: arbol
-	retornar: vector( de 1 a 31), vector acumulador 
-		monto total acumulado en cada dia del mes }
-
-procedure inicializarVector(var v:Vector);
-var
-	i:integer;
+{ Ciudades entre c1 y c2 SIN incluirlas, con poda; suma los pasajes del dni }
+function ContarEnRango (a: arbol; c1, c2, dni: integer): integer;
 begin
-	for i:= 1 to 31 do 
-		v[i]:= 0;
-end;
-		
-procedure cargarVector(a:arbol; var V:vector);
-var
-	actual:lista;
-begin
-	if (a<>nil)then begin
-		cargarVector(a^.hi,v);
-		
-		actual:= a^.info.pasajes;
-		while (actual <> nil)do begin
-			v[actual^.info.dia]:= v[actual^.info.dia] +  1;
-			actual:= actual^.sig;
-		end;
-		
-		cargarVector(a^.hd,v);
-	end;
+  if (a = nil) then
+    ContarEnRango:= 0
+  else if (a^.dato.ciudad <= c1) then
+    ContarEnRango:= ContarEnRango(a^.HD, c1, c2, dni)        { muy chica (o igual): solo derecha }
+  else if (a^.dato.ciudad >= c2) then
+    ContarEnRango:= ContarEnRango(a^.HI, c1, c2, dni)        { muy grande (o igual): solo izquierda }
+  else
+    ContarEnRango:= ContarDni(a^.dato.pasajes, dni)
+                    + ContarEnRango(a^.HI, c1, c2, dni)
+                    + ContarEnRango(a^.HD, c1, c2, dni);
 end;
 
-{---------------------------------------------------------------------}
-		
-procedure imprimirArbol(a:Arbol);
+procedure InicializarVector (var v: vectorDias);
 var
-	actual:lista;
+  d: rangoDia;
 begin
-	if (a<> nil)then begin
-		imprimirArbol(a^.hi);
-		
-		writeln('Codigo de la ciudad: ',a^.info.codigo_ciudad);
-		actual:= a^.info.pasajes;
-		while(actual <> nil)do begin
-			writeln('Codigo de Vuelo: ',actual^.info.codigo_vuelo);
-			writeln('Dni del Cliente: ',actual^.info.dni_cliente);
-			writeln('Monto del Pasaje: ',actual^.info.monto_pasaje:0:2);
-			writeln('Dia: ',actual^.info.dia);
-			writeln('---------------------');
-			actual:= actual^.sig;
-		end;
-		writeln('-------------------------------------------------');
-		
-		
-		imprimirArbol(a^.hd);
-	end;
+  for d:= 1 to 31 do
+    v[d]:= 0;
 end;
 
-procedure imprimirVector(v:Vector);
-var
-	i:integer;
+{ Suma el monto de cada pasaje de la lista en la posicion de su dia }
+procedure AcumularLista (L: lista; var v: vectorDias);
 begin
-	for i:= 1 to 31 do begin
-		writeln('El monto acumulado en el mes ',i,' es de: ',v[i]:0:2);
-		writeln('---------------------------------------------');
-	end;
+  while (L <> nil) do
+  begin
+    v[L^.dato.dia]:= v[L^.dato.dia] + L^.dato.monto;
+    L:= L^.sig;
+  end;
 end;
 
-{---------------------------------------------------------------------}
-
-
-var
-	a:Arbol; valor,cod1,cod2:integer; v:Vector;
+{ Recorrido COMPLETO del arbol (el dia no es la clave) }
+procedure AcumularArbol (a: arbol; var v: vectorDias);
 begin
-	//INCISO A 
-	randomize;
-	a:= nil;
-	cargarEstructura(a);
-	imprimirArbol(a); //NO PIDE EL ENUNCIADO, SOLO PARA VERIFICAR 
+  if (a <> nil) then
+  begin
+    AcumularArbol(a^.HI, v);
+    AcumularLista(a^.dato.pasajes, v);
+    AcumularArbol(a^.HD, v);
+  end;
+end;
+
+procedure InformarVector (v: vectorDias);
+var
+  d: rangoDia;
+begin
+  for d:= 1 to 31 do
+    writeln('  Dia ', d, ': $', v[d]:0:2);
+end;
 
 
-	//INCISO B
-	writeln('Ingrese un dni: '); readln(valor);
-	writeln('Ingrese un codigo(principio del rango): '); readln(cod1);
-	writeln('Ingrese un codigo(final del rango): '); readln(cod2);
-	writeln('La cantidad de vuelos que realizo el cliente con dni: ',valor,' fue de ',cantVuelos(a,cod1,cod2,valor));
-	
-	//INCISO C 
-	inicializarVector(v);
-	cargarVector(a,v);
-	imprimirVector(v); //NO PIDE EL ENUNCIADO, SOLO PARA VERIFICAR 
+{ ============================================================
+  MODULOS DE LOS INCISOS
+  ============================================================ }
 
+{ Inciso a }
+procedure CargarPasajes (var a: arbol);
+var
+  pl: pasajeLeido;
+  p: pasaje;
+begin
+  a:= nil;
+  leerPasaje(pl);
+  while (pl.dni <> 0) do
+  begin
+    p.vuelo:= pl.vuelo;
+    p.dni:= pl.dni;
+    p.monto:= pl.monto;
+    p.dia:= pl.dia;
+    InsertarArbol(a, pl.ciudad, p);
+    leerPasaje(pl);
+  end;
+end;
+
+{ Inciso b }
+function VuelosDelCliente (a: arbol; c1, c2, dni: integer): integer;
+begin
+  VuelosDelCliente:= ContarEnRango(a, c1, c2, dni);
+end;
+
+{ Inciso c }
+procedure MontoPorDia (a: arbol; var v: vectorDias);
+begin
+  InicializarVector(v);
+  AcumularArbol(a, v);
+end;
+
+
+{ ==================== Programa principal ==================== }
+var
+  a: arbol;
+  v: vectorDias;
+  c1, c2, aux, dni: integer;
+begin
+  randomize;
+
+  CargarPasajes(a);                                           { a }
+
+  write('Ingrese el primer codigo de ciudad: ');
+  readln(c1);
+  write('Ingrese el segundo codigo de ciudad: ');
+  readln(c2);
+  if (c1 > c2) then
+  begin
+    aux:= c1;
+    c1:= c2;
+    c2:= aux;
+  end;
+  write('Ingrese el dni del cliente: ');
+  readln(dni);
+  writeln('Vuelos del cliente ', dni, ' con destino entre ', c1, ' y ', c2,
+          ' (sin incluirlos): ', VuelosDelCliente(a, c1, c2, dni));   { b }
+
+  MontoPorDia(a, v);                                          { c }
+  writeln('Monto acumulado por dia:');
+  InformarVector(v);
 end.

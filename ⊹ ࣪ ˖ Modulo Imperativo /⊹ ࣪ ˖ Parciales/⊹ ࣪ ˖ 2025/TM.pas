@@ -1,267 +1,237 @@
-{una clinica odontologica necesita un sistema para el procesamiento de
-las atenciones realizadas a los pacientes en julio de 2025.
+program ApellidoNombre;
 
-a) implementar un modulo que lea informacion de las atenciones. de cada
-atenciones se lee: matricula de odontologo, dni del paciente, dia y 
-diagnostico(valor entre 1 y 10). la lectura finaliza con el dni 0. se 
-sugiere utilizar el modulo leerAtencion(). el modulo debe retornar un 
-arbol binario de busqueda ordenado por matricula del odontologo. para cada
-matricula de odontologo deben almacenarse las atenciones realizadas.
+{ P47 - Clinica odontologica - julio 2025
+  Turno M - 17/09/2025
 
-b) implementar un modulo que reciba el arbol generado en a), dos matriculas
-y un valor entero. el modulo debe retornar la cantidad total de atenciones
-realizadas al paciente con dni igual al valor ingresado por odontologos
-con matriculas entre las dos matriculas ingresadas(sin incluir)
+  Una clínica odontológica necesita un sistema para el procesamiento de las atenciones
+  realizadas a los pacientes en julio de 2025.
+  a)  Implementar un módulo que lea información de las atenciones. De cada atención
+  se lee: matrícula del odontólogo, dni del paciente, día y diagnóstico (valor entre 1
+  y 10). La lectura finaliza con el dni 0. Se sugiere utilizar el módulo leerAtencion().
+  El módulo debe retornar un árbol binario de búsqueda ordenado por matrícula del
+  odontólogo. Para cada matrícula de odontólogo deben almacenarse las atenciones
+  realizadas.
+  b)  Implementar un módulo que reciba el árbol generado en a), dos matrículas y un
+  valor entero. El módulo debe retornar la cantidad total de atenciones realizadas al
+  paciente con DNI igual al valor ingresado por odontólogos con matrículas entre las
+  dos matrículas ingresadas (sin incluir).
+  c)  Realizar un módulo que reciba el árbol generado en a), y retorne, para cada
+  diagnóstico, la cantidad de atenciones realizadas. }
 
-c) realizar un modulo que reciba el arbol generado en a) y retorne, para 
-cada diagnostico, la cantidad de atenciones realizadas
+{ DECISIONES:
+  a) ABB por matricula con UN nodo por odontologo y la lista de sus atenciones
+     (arbol de listas). El corte es dni = 0: se lee primero.
+  b) La matricula ES la clave y el rango NO incluye los extremos
+     -> poda con <= y >=. El dni NO es la clave: en cada odontologo del rango
+     se recorre su lista entera contando las atenciones de ese dni.
+  c) El diagnostico NO es la clave -> recorrido COMPLETO del arbol y de cada
+     lista. "Para cada diagnostico" (1..10) -> vector contador [1..10] en 0. }
 
-nota: implementar el programa principal, que invoque a los incisos a, b 
-y c.}
-
-
-{a ) atencion es un REGISTRO
-	con campos: matricula_odontologo, dni_pac,dia y diagnostico(1..10)
-	corte: dni= 0
-
-retornar: un ARBOL ordenado por matricula_odontologo
-		campos del arbol: matricula y listaAtenciones:
-				campos de la listaAtenciones: dni_pac, dia y diagnostico }
-
-{b ) parametros: arbol, matricula1,matricula2, valor
-	retornar: cantidad de atenciones realizadas al paciente con dni=valor 
-			  con matriculas entre matricula1 y matricula2(sin incluir estos);
-			
-	usar un function }
-	
-{c) parametros: arbol y vector
-	retornar: vector cargado
-	cantidad de atenciones realizadas por diagnostico
-	inicializar el vector previamente como contador
-	usar un procedimiento }
-	
-	
-
-program TM2025;
 type
-	rangodiagnostico=1..10;
-	
-	atencion=record
-		matricula_odontologo:integer;
-		dni_pac:integer;
-		dia:integer;
-		diagnostico:rangodiagnostico;
-	end;
-	
-	atenciones=record
-		dni_pac:integer;
-		dia:integer;
-		diagnostico:rangodiagnostico;
-	end;
-	
-	lista=^nodolista;
-		nodolista=record
-			info:atenciones;
-			sig:lista;
-		end;
-		
-	matricula=record
-		odo_matricula:integer;
-		atenciones:lista;
-	end;
-	
-	arbol=^nodoarbol; //INCISO A 
-		nodoarbol=Record
-			info:matricula;
-			hi:arbol;
-			hd:arbol;
-		end;
-	
-	vector=array[rangodiagnostico]of integer; //INCISO B 
+  rangoDiag = 1..10;
+
+  atencion = record
+               matricula: integer;
+               dni: integer;
+               dia: integer;
+               diagnostico: rangoDiag;
+             end;
+
+  lista = ^nodoLista;
+  nodoLista = record
+                dato: atencion;
+                sig: lista;
+              end;
+
+  infoOdontologo = record
+                     matricula: integer;
+                     atenciones: lista;
+                   end;
+
+  arbol = ^nodoArbol;
+  nodoArbol = record
+                dato: infoOdontologo;
+                HI: arbol;
+                HD: arbol;
+              end;
+
+  { Estructura del inciso c) }
+  vectorDiag = array [rangoDiag] of integer;
 
 
-{a ) atencion es un REGISTRO
-	con campos: matricula_odontologo, dni_pac,dia y diagnostico(1..10)
-	corte: dni= 0
+{ ============================================================
+  MODULOS AUXILIARES (reutilizables)
+  ============================================================ }
 
-retornar: un ARBOL ordenado por matricula_odontologo
-		campos del arbol: matricula y listaAtenciones:
-				campos de la listaAtenciones: dni_pac, dia y diagnostico }
-
-procedure leerAtencion(var p:atencion);
+{ Genera una atencion al azar. Primero el dni, que es el corte. }
+procedure leerAtencion (var at: atencion);
 begin
-	p.dni_pac:= random(70);
-	if (p.dni_pac <> 0)then begin 
-		p.matricula_odontologo:= random(50)+1;
-		p.dia:= random(31)+1;
-		p.diagnostico:= random(10)+1;
-	end;
-end;
-	
-procedure agregarAdelante(var l:lista; p:atencion);
-var	aux:lista;
-begin
-	new(aux);
-	aux^.info.dni_pac:= p.dni_pac;
-	aux^.info.dia:= p.dia;
-	aux^.info.diagnostico:= p.diagnostico; 
-	aux^.sig:= l;
-	l:= aux; 
-end;
-
-procedure agregarNodoArbol(var a:Arbol; p:atencion);
-begin
-	if (a = nil)then begin
-		new(a);
-		a^.info.odo_matricula:= p.matricula_odontologo;
-		a^.info.atenciones:= nil;
-		agregarAdelante(a^.info.atenciones,p);
-		a^.hi:= nil;
-		a^.hd:= nil;
-	end
-	else if (p.matricula_odontologo < a^.info.odo_matricula)then agregarNodoArbol(a^.hi,p)
-		else if (p.matricula_odontologo > a^.info.odo_matricula)then agregarNodoArbol(a^.hd,p)
-			else agregarAdelante(a^.info.atenciones,p);
-end;
-
-procedure cargarEstructura(var a:arbol);
-var
-	p:atencion; 
-begin
-	leerAtencion(p);
-	while (p.dni_pac <>0)do begin
-		agregarNodoArbol(a,p);
-		leerAtencion(p);
-	end;
-end;
-{b ) parametros: arbol, matricula1,matricula2, valor
-	retornar: cantidad de atenciones realizadas al paciente con dni=valor 
-			  con matriculas entre matricula1 y matricula2(sin incluir estos);
-			
-	usar un function 
-	debo tener tres casos a tener en cuenta
-	* el arbol esta vacio(caso base)
-	* esta en ese nodo
-	* no esta y recorro hi o hd}
-	
-		
-		
-function estaenelRango(odomatri:integer; matricula1,matricula2:integer):boolean;
-begin
-	estaenelRango:= (odomatri > matricula1) and (odomatri < matricula2);
-end;
-
-
-function cantatenciones(a:arbol; matricula1,matricula2:integer; valor:integer):integer;
-var
-  total:integer;
-  actual:lista;
-begin
-  if (a = nil) then
-    cantatenciones := 0
-  else begin
-    total := 0;
-
-    if (estaenelRango(a^.info.odo_matricula, matricula1, matricula2)) then begin
-      actual := a^.info.atenciones;
-      while (actual <> nil) do begin
-        if (actual^.info.dni_pac = valor) then
-          total := total + 1;
-        actual := actual^.sig;
-      end;
-    end;
-
-    if (a^.info.odo_matricula > matricula1) then
-      total := total + cantatenciones(a^.hi, matricula1, matricula2, valor);
-
-    if (a^.info.odo_matricula < matricula2) then
-      total := total + cantatenciones(a^.hd, matricula1, matricula2, valor);
-
-    cantatenciones := total;
+  at.dni:= random(300);                        { 0..299: puede salir el 0 }
+  if (at.dni <> 0) then
+  begin
+    at.matricula:= random(40) + 1;             { rango chico para que se repitan }
+    at.dia:= random(31) + 1;
+    at.diagnostico:= random(10) + 1;
   end;
 end;
 
-	
-{c) parametros: arbol y vector
-	retornar: vector cargado
-	cantidad de atenciones realizadas por diagnostico
-	inicializar el vector previamente como contador
-	usar un procedimiento }
-	
-procedure inicializarvector(var v:vector);
-var i:integer;
-begin
-	for i := 1 to 10 do 
-		v[i]:= 0;
-end;
-		
-	
-procedure cargarVector(a:arbol; var v:Vector);
+procedure AgregarAdelante (var L: lista; at: atencion);
 var
-	actual:lista;
+  nuevo: lista;
 begin
-	if (a<> nil)then begin
-		cargarVector(a^.hi,v);
-		actual:= a^.info.atenciones;
-		while (actual <> nil)do begin
-			v[actual^.info.diagnostico]:= v[actual^.info.diagnostico] + 1;
-			actual:= actual^.sig;
-		end;
-		cargarVector(a^.hd,v);
-	end;
+  new(nuevo);
+  nuevo^.dato:= at;
+  nuevo^.sig:= L;
+  L:= nuevo;
+end;
+
+{ Arbol de listas por matricula: si existe, agrega la atencion a su lista;
+  si no existe, crea el nodo con la lista vacia y le agrega la atencion }
+procedure InsertarArbol (var a: arbol; at: atencion);
+begin
+  if (a = nil) then
+  begin
+    new(a);
+    a^.dato.matricula:= at.matricula;
+    a^.dato.atenciones:= nil;
+    AgregarAdelante(a^.dato.atenciones, at);
+    a^.HI:= nil;
+    a^.HD:= nil;
+  end
+  else if (at.matricula = a^.dato.matricula) then
+    AgregarAdelante(a^.dato.atenciones, at)
+  else if (at.matricula < a^.dato.matricula) then
+    InsertarArbol(a^.HI, at)
+  else
+    InsertarArbol(a^.HD, at);
+end;
+
+{ Cuenta las atenciones de un dni recorriendo TODA la lista }
+function ContarDni (L: lista; dni: integer): integer;
+var
+  cant: integer;
+begin
+  cant:= 0;
+  while (L <> nil) do
+  begin
+    if (L^.dato.dni = dni) then
+      cant:= cant + 1;
+    L:= L^.sig;
+  end;
+  ContarDni:= cant;
+end;
+
+{ Matriculas entre m1 y m2 SIN incluirlas, con poda; suma las atenciones del dni }
+function ContarEnRango (a: arbol; m1, m2, dni: integer): integer;
+begin
+  if (a = nil) then
+    ContarEnRango:= 0
+  else if (a^.dato.matricula <= m1) then
+    ContarEnRango:= ContarEnRango(a^.HD, m1, m2, dni)        { muy chica (o igual): solo derecha }
+  else if (a^.dato.matricula >= m2) then
+    ContarEnRango:= ContarEnRango(a^.HI, m1, m2, dni)        { muy grande (o igual): solo izquierda }
+  else
+    ContarEnRango:= ContarDni(a^.dato.atenciones, dni)
+                    + ContarEnRango(a^.HI, m1, m2, dni)
+                    + ContarEnRango(a^.HD, m1, m2, dni);
+end;
+
+procedure InicializarVector (var v: vectorDiag);
+var
+  d: rangoDiag;
+begin
+  for d:= 1 to 10 do
+    v[d]:= 0;
+end;
+
+{ Suma 1 en la posicion del diagnostico de cada atencion de la lista }
+procedure ContarLista (L: lista; var v: vectorDiag);
+begin
+  while (L <> nil) do
+  begin
+    v[L^.dato.diagnostico]:= v[L^.dato.diagnostico] + 1;
+    L:= L^.sig;
+  end;
+end;
+
+{ Recorrido COMPLETO del arbol (el diagnostico no es la clave) }
+procedure ContarArbol (a: arbol; var v: vectorDiag);
+begin
+  if (a <> nil) then
+  begin
+    ContarArbol(a^.HI, v);
+    ContarLista(a^.dato.atenciones, v);
+    ContarArbol(a^.HD, v);
+  end;
+end;
+
+procedure InformarVector (v: vectorDiag);
+var
+  d: rangoDiag;
+begin
+  for d:= 1 to 10 do
+    writeln('  Diagnostico ', d, ': ', v[d], ' atenciones');
 end;
 
 
-{--------------------------------------------------------------------}
-	
-procedure imprimirArbol(a:Arbol);
+{ ============================================================
+  MODULOS DE LOS INCISOS
+  ============================================================ }
+
+{ Inciso a }
+procedure CargarAtenciones (var a: arbol);
 var
-	act:lista;
+  at: atencion;
 begin
-	if (a <> nil)then begin
-		imprimirArbol(a^.hi);
-		writeln('matricula del odontologo: ',a^.info.odo_matricula);
-		act:= a^.info.atenciones;
-		while (act <> nil)do begin
-			writeln('dni del paciente:',act^.info.dni_pac);
-			writeln('dia: ',act^.info.dia);
-			writeln('diagnostico: ',act^.info.diagnostico);
-			writeln('----------------------');
-			act:= act^.sig;
-		end;
-		writeln('---------------------------------');
-		imprimirArbol(a^.hd);
-	end;
+  a:= nil;
+  leerAtencion(at);
+  while (at.dni <> 0) do
+  begin
+    InsertarArbol(a, at);
+    leerAtencion(at);
+  end;
 end;
 
-procedure imprimirvector(v:Vector);
-var
-	i:integer;
+{ Inciso b }
+function AtencionesDelPaciente (a: arbol; m1, m2, dni: integer): integer;
 begin
-	for i:= 1 to 10 do 
-		writeln(v[i]);
+  AtencionesDelPaciente:= ContarEnRango(a, m1, m2, dni);
 end;
 
-{--------------------------------------------------------------------}
+{ Inciso c }
+procedure AtencionesPorDiagnostico (a: arbol; var v: vectorDiag);
+begin
+  InicializarVector(v);
+  ContarArbol(a, v);
+end;
+
+
+{ ==================== Programa principal ==================== }
 var
-	a:arbol; valor:integer;
-	matricula1,matricula2:integer;
-	v:vector;
-begin	
-	//INCISO A
-	randomize;
-	a:= nil;
-	cargarEstructura(a);
-	imprimirArbol(a); //USADO SOLO PARA VERIFICAR, NO LO PIDE EL ENUNCIADO
-	
-	//INCISO B
-	writeln('Ingrese un valor: ');readln(valor);
-	writeln('Ingrese la primera matricula: ');readln(matricula1);
-	writeln('Ingrese la segunda matricula: ');readln(matricula2);
-	writeln('La cantidad de atenciones realizadas al paciente con dni ',valor,' entre las matriculas ',matricula1,' y ',matricula2,' fue de:', cantatenciones(a,matricula1,matricula2,valor));
-	
-	//INCISO C 
-	inicializarvector(v);
-	cargarvector(a,v);
-	imprimirvector(v);//USADO SOLO PARA VERIFICAR, NO LO PIDE EL ENUNCIADO
+  a: arbol;
+  v: vectorDiag;
+  m1, m2, aux, dni: integer;
+begin
+  randomize;
+
+  CargarAtenciones(a);                                        { a }
+
+  write('Ingrese la primera matricula: ');
+  readln(m1);
+  write('Ingrese la segunda matricula: ');
+  readln(m2);
+  if (m1 > m2) then
+  begin
+    aux:= m1;
+    m1:= m2;
+    m2:= aux;
+  end;
+  write('Ingrese el dni del paciente: ');
+  readln(dni);
+  writeln('Atenciones del paciente ', dni, ' con matriculas entre ', m1, ' y ', m2,
+          ' (sin incluirlas): ', AtencionesDelPaciente(a, m1, m2, dni));   { b }
+
+  AtencionesPorDiagnostico(a, v);                             { c }
+  writeln('Atenciones por diagnostico:');
+  InformarVector(v);
 end.

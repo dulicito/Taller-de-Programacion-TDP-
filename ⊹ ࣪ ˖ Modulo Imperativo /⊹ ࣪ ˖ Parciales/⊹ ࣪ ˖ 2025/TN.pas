@@ -1,249 +1,241 @@
-{una empresa gastronomica requiere el procesamiento de las entregas de 
-comida realizadas a sus clientes durante el mes de mayo de 2025.
+program ApellidoNombre;
 
-a) implemente un modulo que lea entregas de comidas. de cada compra 
-se lee codigo de comida, codigo de cliente, dia y categoria de la 
-entrega(de 1 a 5). la lectura finaliza con el codigo de cliente 0. 
-se sugiere utilizar el modulo leerEntrega(). se deben retornar 2 
-estructuras de datos:
-i. un arbol binario de busqueda ordenado por codigo de comida. para 
-cada codigo de comida deben almacenarse las entregas realizadas a 
-ese codigo.
+{ P48 - Empresa gastronomica - entregas mayo 2025
+  Turno N - 17/09/2025
 
-ii. un vector que almacene, para cada categoria, la cantidad de 
-entregas realizadas.
+  Una empresa gastronómica requiere el procesamiento de las entregas de comida
+  realizadas a sus clientes durante el mes de mayo de 2025.
+  a)  Implementar un módulo que lea entregas de comidas. De cada compra se lee
+  código de comida, código de cliente, día y categoría de la entrega (de 1 a 5). La
+  lectura finaliza con el código de cliente 0. Se sugiere utilizar el módulo
+  leerEntrega(). Se deben retornar 2 estructuras de datos:
+  i.  Un árbol binario de búsqueda ordenado por código de comida. Para cada código
+  de comida deben almacenarse las entregas realizadas a ese código.
+  ii.  Un vector que almacene, para cada categoría, la cantidad de entregas
+  realizadas.
+  b)  Implementar un módulo que reciba el árbol generado en a)i y dos códigos de
+  comida y un valor entero. El módulo debe retornar la cantidad de entregas
+  realizadas al cliente con código igual al valor ingresado para comidas con códigos
+  entre los dos códigos ingresados (sin incluir).
+  c)  Implementar un módulo recursivo que reciba el vector generado en a)ii y un valor
+  entero. El módulo debe retornar si existe o no una categoría con cantidad de
+  entregas igual al valor ingresado. }
 
-b) implementar un modulo que reciba el arbol generado en a) i. y dos
-codigos de comida y un valor entero. el modulo debe retornar la cantidad 
-de entregas realizadas al cliente con dni igual al valor ingresado 
-para comidas con codigos entre los dos codigos ingresados(sin incluir)
+{ DECISIONES:
+  a) UN solo modulo que lee y arma las DOS estructuras (dos parametros var):
+     i.  ABB por codigo de comida con UN nodo por comida y la lista de sus
+         entregas (arbol de listas).
+     ii. Vector contador [1..5] (una posicion por categoria), en 0 antes de
+         leer; por cada entrega se suma 1 en su categoria.
+     El corte es codigo de cliente = 0: se lee primero.
+  b) El codigo de comida ES la clave y el rango NO incluye los extremos
+     -> poda con <= y >=. El cliente NO es la clave: en cada comida del rango
+     se recorre su lista entera contando las entregas de ese cliente.
+  c) "Si existe o no" -> funcion recursiva booleana sobre el vector.
+     Caso base: me pase de la ultima posicion -> false. Si la posicion actual
+     tiene el valor -> true y corta (no sigue buscando). Si no -> sigue con la
+     posicion siguiente. }
 
-c) implementar un modulo recursivo que reciba el vector generado en 
-a) ii. y un valor entero. el modulo debe retornar si existe o no una 
-categoria con cantidad de entregas igual al valor ingresado.
-
-nota: implementar el programa principal, que invoque a los incisos a,b y c.}
-
-
-{ a ) compra es un REGISTRO
-	campos: codigo_comida, codigo_cliente, dni, categoria_entrega(1..5)
-	corte= codigo_cliente = 0
-	
-se debe RETORNAR:
-	* un ARBOL ordenado por codigo de comida 	
-			campos: codigo_comida, listaEntregas (cliente,dni,entrega(1..5)
-			
-	* VECTOR(1..5) de integer
-			guarda: cantidad de entregas realizadas}
-
-{b ) function con parametros: arbol, codigo1, codigo2 y un valor
-	retornar: cantidad de entregas del dni (valor) entre codigo 1 y codigo 2}
-	
-{c ) function con parametros: vector, un valor2
-	retornar: boolean, si existe o no una categoria con cantidad de entregas
-						igual a valor2}
-program TN2025;
 type
-	subrangocategorias=1..5;
-	compra=Record
-		codigo_comida:integer;
-		codigo_cliente:integer;
-		dni:integer;
-		categoria_entrega:subrangocategorias;
-	end;
-	
-	entrega=Record
-		cliente:integer;
-		dni:integer;
-		entrega:subrangocategorias;
-	end;
-	
-	lista=^nodolista;
-		nodolista=Record
-			info:entrega;
-			sig:lista;
-		end;
-		
-	comidas=Record
-		codigo_comida:integer;
-		entregas:lista;
-	end;
-	
-	arbol=^nodoarbol; // INCISO A. i.
-		nodoarbol=record
-			info:comidas;
-			hi:arbol;
-			hd:arbol;
-		end;
-	vector=Array[subrangocategorias]of integer;
-	
-	
-{ a ) compra es un REGISTRO
-	campos: codigo_comida, codigo_cliente, dni, categoria_entrega(1..5)
-	corte= codigo_cliente = 0
-	
-se debe RETORNAR:
-	* un ARBOL ordenado por codigo de comida 	
-			campos: codigo_comida, listaEntregas (cliente,dni,entrega(1..5)
-			
-	* VECTOR(1..5) de integer
-			guarda: cantidad de entregas realizadas}
+  rangoCat = 1..5;
 
-procedure inicializarVector(var v:vector);
-var
-	i:integer;
+  entrega = record
+              comida: integer;
+              cliente: integer;
+              dia: integer;
+              categoria: rangoCat;
+            end;
+
+  lista = ^nodoLista;
+  nodoLista = record
+                dato: entrega;
+                sig: lista;
+              end;
+
+  infoComida = record
+                 comida: integer;
+                 entregas: lista;
+               end;
+
+  arbol = ^nodoArbol;
+  nodoArbol = record
+                dato: infoComida;
+                HI: arbol;
+                HD: arbol;
+              end;
+
+  vectorCat = array [rangoCat] of integer;
+
+
+{ ============================================================
+  MODULOS AUXILIARES (reutilizables)
+  ============================================================ }
+
+{ Genera una entrega al azar. Primero el cliente, que es el corte. }
+procedure leerEntrega (var e: entrega);
 begin
-	for i:= 1 to 5 do 
-		v[i]:= 0;
-end;
-
-procedure leerCompra(var c:compra);
-begin
-	c.codigo_cliente:= random(500);
-	if (c.codigo_cliente <> 0)then begin
-		c.codigo_comida:= random(70)+1;
-		c.dni:= random(60)+1;
-		c.categoria_entrega:= random(5)+1;
-	end;
-end;
-
-procedure agregarNodoLista (var l:lista; c:compra);
-var
-	aux: lista;
-begin
-	new(aux);
-	aux^.info.cliente:= c.codigo_cliente;
-	aux^.info.dni:= c.dni;
-	aux^.info.entrega:=c.categoria_entrega;
-	aux^.sig:= l;
-	l:= aux;
-end;
-
-
-procedure agregarNodoArbol(var a:Arbol; c:compra);
-begin
-	if (a=nil)then begin
-		new(a);
-		a^.info.codigo_comida:= c.codigo_comida;
-		a^.info.entregas:= nil;
-		agregarNodoLista(a^.info.entregas,c);
-		a^.hi:= nil;
-		a^.hd:= nil;
-	end
-	else if (c.codigo_comida < a^.info.codigo_comida)then agregarNodoArbol(a^.hi,c)
-		else if (c.codigo_comida > a^.info.codigo_comida)then agregarNodoArbol(a^.hd,c)
-			else agregarNodoLista(a^.info.entregas,c);
-end;
-
-procedure generarEstructuras(var a:arbol; var v:vector);
-var
-	c:compra;
-begin
-	leerCompra(c);
-	while (c.codigo_cliente <> 0)do begin
-		agregarNodoArbol(a,c);
-		v[c.categoria_entrega]:= v[c.categoria_entrega]+1;
-		leerCompra(c);
-	end;
-end;
-
-
-{b ) function con parametros: arbol, codigo1, codigo2 y un valor
-	retornar: cantidad de entregas del dni (valor) entre codigo 1 y codigo 2}
-	
-	
-function contarEntregas(l:lista; dni:integer):integer;
-var cant:integer;
-begin
-  cant:=0;
-  while (l<>nil) do begin
-    if (l^.info.dni = dni) then cant:=cant+1;
-    l:=l^.sig;
-  end;
-  contarEntregas:=cant;
-end;
-
-function IncisoB(a:arbol; cod1,cod2:integer; dni:integer):integer;
-begin
-  if (a=nil) then IncisoB:=0
-  else begin
-    if (a^.info.codigo_comida > cod1) and (a^.info.codigo_comida < cod2) then
-      IncisoB:= contarEntregas(a^.info.entregas,dni)
-                + IncisoB(a^.hi,cod1,cod2,dni)
-                + IncisoB(a^.hd,cod1,cod2,dni)
-    else if (a^.info.codigo_comida <= cod1) then
-      IncisoB:= IncisoB(a^.hd,cod1,cod2,dni)
-    else
-      IncisoB:= IncisoB(a^.hi,cod1,cod2,dni);
+  e.cliente:= random(300);                     { 0..299: puede salir el 0 }
+  if (e.cliente <> 0) then
+  begin
+    e.comida:= random(40) + 1;                 { rango chico para que se repitan }
+    e.dia:= random(31) + 1;
+    e.categoria:= random(5) + 1;
   end;
 end;
 
-
-{c ) function RECURSIVO con parametros: vector, un valor2
-	retornar: boolean, si existe o no una categoria con cantidad de entregas
-						igual a valor2}
-						
-function existe(v:Vector; valor:integer; dl:integer):boolean;
-begin
-  if (dl=0) then existe:=false
-  else if (v[dl]=valor) then existe:=true
-  else existe:=existe(v,valor,dl-1);
-end;
-{----------------------------------------------------------------------}
-
-				
-procedure imprimirArbol(a:arbol);
+procedure AgregarAdelante (var L: lista; e: entrega);
 var
-	act:lista;
+  nuevo: lista;
 begin
-	if (a <> nil)then begin	
-		imprimirArbol(a^.hi);
-		writeln('codigo de comida: ',a^.info.codigo_comida);
-		act:= a^.info.entregas;
-		while (act <> nil)do begin
-			writeln('codigo de cliente:',act^.info.cliente);
-			writeln('dni: ',act^.info.dni);
-			writeln('entrega: ',act^.info.entrega);
-			writeln('------------------------------------');
-			act:= act^.sig;
-		end;
-		writeln('-------------------------------------------------');
-		imprimirArbol(a^.hd);
-	end;
+  new(nuevo);
+  nuevo^.dato:= e;
+  nuevo^.sig:= L;
+  L:= nuevo;
 end;
 
-			
-procedure imprimirVector(v:Vector);
-var
-	i:integer; 
+{ Arbol de listas por comida: si existe, agrega la entrega a su lista;
+  si no existe, crea el nodo con la lista vacia y le agrega la entrega }
+procedure InsertarArbol (var a: arbol; e: entrega);
 begin
-	for i:= 1 to 5 do 
-		writeln('La cantidad de entregas en la posicion: ',i,' es de: ',v[i]);
+  if (a = nil) then
+  begin
+    new(a);
+    a^.dato.comida:= e.comida;
+    a^.dato.entregas:= nil;
+    AgregarAdelante(a^.dato.entregas, e);
+    a^.HI:= nil;
+    a^.HD:= nil;
+  end
+  else if (e.comida = a^.dato.comida) then
+    AgregarAdelante(a^.dato.entregas, e)
+  else if (e.comida < a^.dato.comida) then
+    InsertarArbol(a^.HI, e)
+  else
+    InsertarArbol(a^.HD, e);
 end;
 
-{----------------------------------------------------------------------}
-
+procedure InicializarVector (var v: vectorCat);
 var
-	a:arbol; v:Vector; valor1,valor2:integer; cod1,cod2:integer;dl:integer;
+  c: rangoCat;
 begin
-	//INCISO A 
-	randomize;
-	a:= nil;
-	inicializarVector(v);
-	generarEstructuras(a,v);
-	imprimirArbol(a); //USADO SOLO PARA VERIFICAR, NO LO PIDE EL ENUNCIADO 
-	imprimirVector(v);//USADO SOLO PARA VERIFICAR, NO LO PIDE EL ENUNCIADO 
-	
-	//INCISO B
-	writeln('Ingrese un dni: '); readln(valor1);
-	writeln('Ingrese el comienzo del rango: '); readln(cod1);
-	writeln('Ingrese el final del rango: ');readln(cod2);
-	writeln('La cantidad de entregas que se encuentra en el rango ingresado con ese dni es de: ',IncisoB(a,cod1,cod2,valor1));
-	
-	//INCISO C
-	writeln('Ingrese una cantidad de entregas para buscar en el vector: '); readln(valor2);
-	dl:=5;
-	if (existe(v,valor2,dl))then 
-		writeln('Existe la cantidad de entregas')
-	else writeln('No existe.')
+  for c:= 1 to 5 do
+    v[c]:= 0;
+end;
+
+{ Cuenta las entregas de un cliente recorriendo TODA la lista }
+function ContarCliente (L: lista; cli: integer): integer;
+var
+  cant: integer;
+begin
+  cant:= 0;
+  while (L <> nil) do
+  begin
+    if (L^.dato.cliente = cli) then
+      cant:= cant + 1;
+    L:= L^.sig;
+  end;
+  ContarCliente:= cant;
+end;
+
+{ Comidas entre c1 y c2 SIN incluirlas, con poda; suma las entregas del cliente }
+function ContarEnRango (a: arbol; c1, c2, cli: integer): integer;
+begin
+  if (a = nil) then
+    ContarEnRango:= 0
+  else if (a^.dato.comida <= c1) then
+    ContarEnRango:= ContarEnRango(a^.HD, c1, c2, cli)        { muy chica (o igual): solo derecha }
+  else if (a^.dato.comida >= c2) then
+    ContarEnRango:= ContarEnRango(a^.HI, c1, c2, cli)        { muy grande (o igual): solo izquierda }
+  else
+    ContarEnRango:= ContarCliente(a^.dato.entregas, cli)
+                    + ContarEnRango(a^.HI, c1, c2, cli)
+                    + ContarEnRango(a^.HD, c1, c2, cli);
+end;
+
+{ RECURSIVO: true si alguna posicion desde pos hasta 5 tiene el valor }
+function ExisteRecursivo (v: vectorCat; pos, valor: integer): boolean;
+begin
+  if (pos > 5) then
+    ExisteRecursivo:= false                    { caso base: recorri todo y no estaba }
+  else if (v[pos] = valor) then
+    ExisteRecursivo:= true                     { lo encontre: corta }
+  else
+    ExisteRecursivo:= ExisteRecursivo(v, pos + 1, valor);
+end;
+
+procedure InformarVector (v: vectorCat);
+var
+  c: rangoCat;
+begin
+  for c:= 1 to 5 do
+    writeln('  Categoria ', c, ': ', v[c], ' entregas');
+end;
+
+
+{ ============================================================
+  MODULOS DE LOS INCISOS
+  ============================================================ }
+
+{ Inciso a: arma las DOS estructuras en la misma lectura }
+procedure CargarEntregas (var a: arbol; var v: vectorCat);
+var
+  e: entrega;
+begin
+  a:= nil;
+  InicializarVector(v);
+  leerEntrega(e);
+  while (e.cliente <> 0) do
+  begin
+    InsertarArbol(a, e);                                   { i }
+    v[e.categoria]:= v[e.categoria] + 1;                   { ii }
+    leerEntrega(e);
+  end;
+end;
+
+{ Inciso b }
+function EntregasDelCliente (a: arbol; c1, c2, cli: integer): integer;
+begin
+  EntregasDelCliente:= ContarEnRango(a, c1, c2, cli);
+end;
+
+{ Inciso c }
+function ExisteCategoria (v: vectorCat; valor: integer): boolean;
+begin
+  ExisteCategoria:= ExisteRecursivo(v, 1, valor);
+end;
+
+
+{ ==================== Programa principal ==================== }
+var
+  a: arbol;
+  v: vectorCat;
+  c1, c2, aux, cli, valor: integer;
+begin
+  randomize;
+
+  CargarEntregas(a, v);                                       { a }
+  writeln('Entregas por categoria:');
+  InformarVector(v);
+
+  write('Ingrese el primer codigo de comida: ');
+  readln(c1);
+  write('Ingrese el segundo codigo de comida: ');
+  readln(c2);
+  if (c1 > c2) then
+  begin
+    aux:= c1;
+    c1:= c2;
+    c2:= aux;
+  end;
+  write('Ingrese el codigo de cliente: ');
+  readln(cli);
+  writeln('Entregas al cliente ', cli, ' de comidas entre ', c1, ' y ', c2,
+          ' (sin incluirlas): ', EntregasDelCliente(a, c1, c2, cli));   { b }
+
+  write('Ingrese una cantidad de entregas: ');
+  readln(valor);
+  if ExisteCategoria(v, valor) then                           { c }
+    writeln('Existe una categoria con ', valor, ' entregas')
+  else
+    writeln('No existe ninguna categoria con ', valor, ' entregas');
 end.
