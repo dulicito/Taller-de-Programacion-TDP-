@@ -1,182 +1,230 @@
-{el correo argentino necesita procesar los envios entregados
-durante el mes de julio de 2024. de cada envio se conoce el 
-codigo del cliente, dia, codigo postal y peso del paquete.
+program ApellidoNombre;
 
-a) implementar un modulo que lea envios, genere y retorne un 
-arbol binario de busqueda ordenado por codigo postal, donde 
-para cada codigo postal se almacenen en una lista todos los 
-envios(codigo de cliente, dia y peso del paquete) correspondientes.
-la lectura finaliza con codigo del cliente 0. se sugiere 
-utilizar el modulo leerEnvio()
+{ P26 - Correo Argentino - envios julio 2024
+  Turno C - 2024
 
-b) implementar un modulo que reciba la estructura generada
-en a) y un codigo postal y retorne todos los envios de 
-dicho codigo postal.
+  El Correo Argentino necesita procesar los envíos entregados durante el mes de Julio de
+  2024. De cada envío se conoce el código del cliente, día, código postal y peso del
+  paquete.
+  a)  Implementar un módulo que lea envíos, genere y retorne un árbol binario de
+  búsqueda ordenado por código postal, donde para cada código postal se
+  almacenen en una lista todos los envíos (código de cliente, día y peso del
+  paquete) correspondientes. La lectura finaliza con código de cliente 0. Se sugiere
+  utilizar el módulo leerEnvio().
+  b)  Implementar un módulo que reciba la estructura generada en a) y un código
+  postal, y retorne todos los envíos de dicho código postal.
+  c)  Realizar un módulo recursivo que reciba la estructura que retorna el inciso b) y
+  retorne los dos códigos de cliente correspondientes al envío con mayor y menor
+  peso. }
 
-c) realizar un modulo recursivo que reciba la estructura que 
-retorna el inciso b) y retorne los dos codigos de cliente
-correspondientes al envio con mayor y menor peso.
+{ DECISIONES:
+  a) ABB por codigo postal con UN nodo por CP y la lista de sus envios
+     (arbol de listas). En la lista va lo que pide: cliente, dia y peso
+     (sin el CP, que ya esta en el nodo). El corte es cliente = 0.
+  b) El CP ES la clave -> se busca por un solo camino. "Retorne todos los
+     envios" -> se devuelve la LISTA de ese nodo (si el CP no existe, nil).
+  c) RECURSIVO sobre la LISTA de b). En UNA sola pasada se actualizan el
+     maximo y el minimo de peso. Devuelve dos codigos de cliente -> se usan
+     parametros var (peso max, peso min, cliente max, cliente min). }
 
-NOTA: implementar el programa principal que invoque los
-incisos a, b y c. }
-
-program TCparcial;
-const
-	maxdias= 31;
 type
-	rango_dias= 1..maxdias; 
-	envio1=record
-		codigo_cliente:integer;
-		dia:rango_dias;
-		codigo_postal:integer;
-		peso_paquete:integer;
-	end;
-			
-	envio2=record
-		cod_cli:integer;
-		dia2:rango_dias;
-		peso:integer;
-	end; 
-	
-	lista= ^nodo1;
-		nodo1=Record
-			info1:envio2;
-			sig:lista;
-		end;
-		
-	postal=Record
-		cod_postal:integer;
-		info2:lista;
-	end;
-	
-	arbol=^nodo2;
-		nodo2=record
-			info3:postal;
-			hi:arbol;
-			hd:arbol;
-		end;
+  { Lo que se lee }
+  envioLeido = record
+                 cliente: integer;
+                 dia: integer;
+                 cp: integer;
+                 peso: real;
+               end;
 
-{--------------------------------------------------------------------}
-{a) implementar un modulo que lea envios, genere y retorne un 
-arbol binario de busqueda ordenado por codigo postal, donde 
-para cada codigo postal se almacenen en una lista todos los 
-envios(codigo de cliente, dia y peso del paquete) correspondientes.
-la lectura finaliza con codigo del cliente 0. se sugiere 
-utilizar el modulo leerEnvio()}
+  { Lo que se guarda en la lista }
+  envio = record
+            cliente: integer;
+            dia: integer;
+            peso: real;
+          end;
 
-procedure leerEnvio(var e:envio1);
+  lista = ^nodoLista;
+  nodoLista = record
+                dato: envio;
+                sig: lista;
+              end;
+
+  infoCP = record
+             cp: integer;
+             envios: lista;
+           end;
+
+  arbol = ^nodoArbol;
+  nodoArbol = record
+                dato: infoCP;
+                HI: arbol;
+                HD: arbol;
+              end;
+
+
+{ ============================================================
+  MODULOS AUXILIARES (reutilizables)
+  ============================================================ }
+
+{ Genera un envio al azar. Primero el cliente, que es el corte. }
+procedure leerEnvio (var e: envioLeido);
 begin
-	e.codigo_cliente:= random(50);
-	if (e.codigo_cliente <> 0) then begin
-		e.dia:= random(31)+1;
-		e.codigo_postal:= random(30);
-		e.peso_paquete:= random(70); 
-	end;
+  e.cliente:= random(100);                     { 0..99: puede salir el 0 }
+  if (e.cliente <> 0) then
+  begin
+    e.dia:= random(31) + 1;
+    e.cp:= random(30) + 1900;                  { rango chico para que se repitan }
+    e.peso:= random(3000) / 100 + 0.1;         { 0.1 .. 30 kg }
+  end;
 end;
 
-procedure agregarLista(var l: lista; e: envio1);
+procedure AgregarAdelante (var L: lista; e: envio);
 var
   nuevo: lista;
 begin
   new(nuevo);
-  nuevo^.info1.cod_cli := e.codigo_cliente;
-  nuevo^.info1.dia2 := e.dia;
-  nuevo^.info1.peso := e.peso_paquete;
-  nuevo^.sig := l;
-  l := nuevo;
+  nuevo^.dato:= e;
+  nuevo^.sig:= L;
+  L:= nuevo;
 end;
 
-
-procedure cargarNodoArbol(var a:Arbol; e:envio1);
-var
-	aux:arbol; 
-begin
-	if (a = nil) then begin
-		new(a);
-		a^.info3.cod_postal := e.codigo_postal;
-		a^.info3.info2 := nil;
-		agregarLista(a^.info3.info2, e);
-		a^.hi := nil;
-		a^.hd := nil;
-	end
-	else
-	if (e.codigo_postal < a^.info3.cod_postal) then
-		cargarNodoArbol(a^.hi, e)
-	else if (e.codigo_postal > a^.info3.cod_postal) then
-			cargarNodoArbol(a^.hd, e)
-		else
-			agregarLista(a^.info3.info2, e);  // si es el mismo postal, agrego a la lista
-end;
-
-procedure cargarEnvios(var a:arbol);
-var
-	e:envio1;
-begin
-	leerEnvio(e);
-	while (e.codigo_cliente <> 0)do begin
-		cargarNodoArbol(a,e);
-		leerEnvio(e);
-	end;
-end;
-{--------------------------------------------------------------------}
-{b) implementar un modulo que reciba la estructura generada
-en a) y un codigo postal y retorne todos los envios de 
-dicho codigo postal.}
-
-procedure retornarLista(a: arbol; postal: integer; var l: lista);
+{ Arbol de listas por CP: si el CP existe, agrega el envio a su lista;
+  si no existe, crea el nodo con la lista vacia y le agrega el envio }
+procedure InsertarArbol (var a: arbol; cp: integer; e: envio);
 begin
   if (a = nil) then
-    l := nil
-  else if (a^.info3.cod_postal = postal) then
-    l := a^.info3.info2
-  else if (postal < a^.info3.cod_postal) then
-    retornarLista(a^.hi, postal, l)
+  begin
+    new(a);
+    a^.dato.cp:= cp;
+    a^.dato.envios:= nil;
+    AgregarAdelante(a^.dato.envios, e);
+    a^.HI:= nil;
+    a^.HD:= nil;
+  end
+  else if (cp = a^.dato.cp) then
+    AgregarAdelante(a^.dato.envios, e)
+  else if (cp < a^.dato.cp) then
+    InsertarArbol(a^.HI, cp, e)
   else
-    retornarLista(a^.hd, postal, l);
+    InsertarArbol(a^.HD, cp, e);
 end;
 
-
-{c) realizar un modulo recursivo que reciba la estructura que 
-retorna el inciso b) y retorne los dos codigos de cliente
-correspondientes al envio con mayor y menor peso.}
-
-procedure calcular (l:lista; var codmax,codmin,max,min:integer);
+{ Busca un CP bajando por un solo camino. Devuelve nil si no existe. }
+function Buscar (a: arbol; cp: integer): arbol;
 begin
-	if (l <> nil)then begin 
-		if (l^.info1.peso < min)then begin
-			codmin:= l^.info1.cod_cli;
-			min:= l^.info1.peso;
-		end;
-		if (l^.info1.peso > max)then begin
-			codmax:= l^.info1.cod_cli;
-			max:= l^.info1.peso;
-		end;
-		calcular(l^.sig,codmax,codmin,max,min);
-	end;
+  if (a = nil) then
+    Buscar:= nil
+  else if (cp = a^.dato.cp) then
+    Buscar:= a
+  else if (cp < a^.dato.cp) then
+    Buscar:= Buscar(a^.HI, cp)
+  else
+    Buscar:= Buscar(a^.HD, cp);
 end;
-{--------------------------------------------------------------------}
 
-
-procedure imprimir(a: arbol);
+{ RECURSIVO sobre la lista: actualiza en una sola pasada el maximo y el
+  minimo de peso, con sus codigos de cliente }
+procedure MaxMinRecursivo (L: lista; var pesoMax, pesoMin: real;
+                           var cliMax, cliMin: integer);
 begin
-  if (a <> nil) then begin
-    imprimir(a^.hi);
-    writeln('Codigo postal: ', a^.info3.cod_postal);
-    imprimir(a^.hd);
+  if (L <> nil) then
+  begin
+    if (L^.dato.peso > pesoMax) then
+    begin
+      pesoMax:= L^.dato.peso;
+      cliMax:= L^.dato.cliente;
+    end;
+    if (L^.dato.peso < pesoMin) then
+    begin
+      pesoMin:= L^.dato.peso;
+      cliMin:= L^.dato.cliente;
+    end;
+    MaxMinRecursivo(L^.sig, pesoMax, pesoMin, cliMax, cliMin);
   end;
 end;
 
-{--------------------------------------------------------------------}
-var
-	a:arbol; post:integer; codmax,codmin,max,min:integer; l1:lista;
+procedure InformarLista (L: lista);
 begin
-	randomize;
-	a:= nil; l1:= nil;
-	cargarEnvios(a); //INCISO A
-	imprimir(a); // PARA VERIFICAR
-	writeln('Ingrese un codigo postal: '); readln(post); //INCISO B 
-	retornarLista(a,post,l1); //INCISO B
-	max:= -999; min:= 999; 
-	calcular(l1,codmax,codmin,max,min); //	INCISO C 
-	writeln('codigo maximo en la lista: ',codmax,', codigo minimo: ',codmin); //PARA VERIFICAR 
+  if (L = nil) then
+    writeln('  Ninguno');
+  while (L <> nil) do
+  begin
+    writeln('  Cliente ', L^.dato.cliente, ' - dia ', L^.dato.dia,
+            ' - peso ', L^.dato.peso:0:2);
+    L:= L^.sig;
+  end;
+end;
+
+
+{ ============================================================
+  MODULOS DE LOS INCISOS
+  ============================================================ }
+
+{ Inciso a }
+procedure CargarEnvios (var a: arbol);
+var
+  el: envioLeido;
+  e: envio;
+begin
+  a:= nil;
+  leerEnvio(el);
+  while (el.cliente <> 0) do
+  begin
+    e.cliente:= el.cliente;
+    e.dia:= el.dia;
+    e.peso:= el.peso;
+    InsertarArbol(a, el.cp, e);
+    leerEnvio(el);
+  end;
+end;
+
+{ Inciso b }
+function EnviosDeCP (a: arbol; cp: integer): lista;
+var
+  nodo: arbol;
+begin
+  nodo:= Buscar(a, cp);
+  if (nodo = nil) then
+    EnviosDeCP:= nil
+  else
+    EnviosDeCP:= nodo^.dato.envios;
+end;
+
+{ Inciso c }
+procedure ClientesMaxMin (L: lista; var cliMax, cliMin: integer);
+var
+  pesoMax, pesoMin: real;
+begin
+  pesoMax:= -1;
+  pesoMin:= 9999;
+  cliMax:= 0;
+  cliMin:= 0;
+  MaxMinRecursivo(L, pesoMax, pesoMin, cliMax, cliMin);
+end;
+
+
+{ ==================== Programa principal ==================== }
+var
+  a: arbol;
+  L: lista;
+  cp, cliMax, cliMin: integer;
+begin
+  randomize;
+
+  CargarEnvios(a);                                            { a }
+
+  write('Ingrese un codigo postal: ');
+  readln(cp);
+  L:= EnviosDeCP(a, cp);                                      { b }
+  writeln('Envios del codigo postal ', cp, ':');
+  InformarLista(L);
+
+  ClientesMaxMin(L, cliMax, cliMin);                          { c }
+  if (L = nil) then
+    writeln('No hay envios para ese codigo postal')
+  else
+  begin
+    writeln('Cliente del envio de mayor peso: ', cliMax);
+    writeln('Cliente del envio de menor peso: ', cliMin);
+  end;
 end.

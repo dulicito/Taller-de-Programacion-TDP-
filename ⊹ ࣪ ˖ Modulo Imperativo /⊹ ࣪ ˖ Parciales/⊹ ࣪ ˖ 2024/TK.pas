@@ -1,209 +1,244 @@
-{Una biblioteca necesita un sistema para procesar la informacion de los 
-libros. de cada libro se conoce: isbn, año de edicion, codigo del autor, 
-y codigo de genero(1..15)
+program ApellidoNombre;
 
-a) implementar un modulo que lea informacion de los libros y retorne una 
-estructura de datos eficiente para la busqueda por codigo de autor que 
-contenga codigo de autor y una lista de todos sus libros. la lectura 
-finaliza al ingresar el valor 0 para un isbn.
+{ P31 - Biblioteca - libros por autor
+  Turno K - 10/09/2024
 
-b) realizar un modulo que reciba la estructura generada en el inciso a) y
-un codigo. el modulo debe retornar una lista con codigo de autor y su
-cantidad de libros. para cada autor con codigo superior al codigo ingresado.
+  Una biblioteca necesita un sistema para procesar la información de los libros. De cada
+  libro se conoce: ISBN, año de edición, código del autor y código de género (1 a 15).
+  a)  Implementar un módulo que lea información de los libros y retorne una estructura
+  de datos eficiente para la búsqueda por código de autor que contenga código de
+  autor y una lista de todos sus libros. La lectura finaliza al ingresar el valor 0 para
+  un ISBN.
+  b)  Realizar un módulo que reciba la estructura generada en el inciso a) y un código.
+  El módulo debe retornar una lista con código de autor y su cantidad de libros, para
+  cada autor con código superior al código ingresado.
+  c)  Realizar un módulo recursivo que reciba la estructura generada en inciso b) y
+  retorne cantidad y código de autor con mayor cantidad de libros. }
 
-c) realizar un modulo recursivo que reciba la estructura generada en el 
-inciso b y retorne cantidad y codigo de autor con mayor cantidad de libros. }
+{ DECISIONES:
+  a) "Eficiente para la busqueda por codigo de autor" -> ABB por codigo de autor.
+     "Codigo de autor y una lista de todos sus libros" -> arbol de listas:
+     UN nodo por autor, con la lista de sus libros. El corte es ISBN = 0.
+  b) El codigo de autor ES la clave y se pide "superior" (un solo extremo,
+     SIN incluirlo) -> poda de un lado: si el autor del nodo es <= al ingresado,
+     solo se baja por la derecha. Para cada autor que cumple, su cantidad de
+     libros = cantidad de nodos de su lista (se cuentan todos).
+     Con HD - nodo - HI y agregar adelante, la lista queda ordenada por autor.
+  c) Recursivo sobre la LISTA del inciso b). Devuelve dos valores (cantidad y
+     codigo) -> procedimiento con dos parametros var. }
 
-{  REGISTRO DE LIBROS:
-* 		isbn,anio_edicion, codigo_autor, codigo_genero(1..15)
-* 
-* inciso a:
-* 	leo un libro 
-* 	RETORNAR un ABB (ordenado por codigo de autor), el cual contiene:
-* 		cod_autor
-* 		listalibros 
-* 	corte: ISBN = 0 
-* 
-* inciso b:
-* 	recibo el ABB y un codigo por parametro
-* 	RETORNAR lista con codigo de autor y su cantidad de libros
-* 	condicion: para cada autor con codigo superior al codigo ingresado
-* 
-* 
-* inciso c:
-* 	modulo RECURSIVO que recibe por parametro: lista de inciso b.
-* 	RETORNA cantidad y codigo de autor
-* 		condicion: max cantidad de libros }
-
-program TKparcial;
-const
-	maxgen=15;
 type
-	rangogenero=1..maxgen;
-	libro1=record
-		isbn:integer;
-		anio_edicion:integer;
-		codigo_autor:integer;
-		codigo_genero:rangogenero;
-	end;
-	
-	libro2=record
-		isbn_libro:integer;
-		anio_edicion_libro:integer;
-		codigo_genero_libro:integer;
-	end;
-	
-	lista1=^nodo1;
-		nodo1=record
-			info1:libro2;
-			sig:lista1;
-		end;
-		
-	autor=record
-		cod_autor:integer;
-		libros:lista1;
-	end;
-	
-	arbol=^nodo2; //INCISO A 
-		nodo2=record
-			info2:autor;
-			hi:arbol;
-			hd:arbol;
-		end;
-		
-	data=record
-		autor_code:integer;
-		cant_libros:integer;
-	end;
-	
-	lista2=^nodo3; //INCISO B 
-		nodo3=Record
-			info3:data;
-			sig:lista2;
-		end;
-		
+  rangoGenero = 1..15;
+
+  libro = record
+            isbn: integer;
+            anio: integer;
+            autor: integer;
+            genero: rangoGenero;
+          end;
+
+  lista = ^nodoLista;
+  nodoLista = record
+                dato: libro;
+                sig: lista;
+              end;
+
+  infoAutor = record
+                autor: integer;
+                libros: lista;
+              end;
+
+  arbol = ^nodoArbol;
+  nodoArbol = record
+                dato: infoAutor;
+                HI: arbol;
+                HD: arbol;
+              end;
+
+  { Estructura del inciso b) }
+  autorCant = record
+                autor: integer;
+                cant: integer;
+              end;
+
+  listaAutores = ^nodoAutor;
+  nodoAutor = record
+                dato: autorCant;
+                sig: listaAutores;
+              end;
 
 
-{----------------------------------------------------------------------}
-procedure leerLibro( var l:libro1);
+{ ============================================================
+  MODULOS AUXILIARES (reutilizables)
+  ============================================================ }
+
+{ Genera un libro al azar. Primero el ISBN, que es el corte. }
+procedure leerLibro (var l: libro);
 begin
-	l.isbn:= random(90);
-	if (l.isbn <> 0)then begin
-		l.anio_edicion:= random(40);
-		l.codigo_autor:= random(30);
-		l.codigo_genero:= random(15)+1;
-	end;
-end;
-	
-procedure agregarLista(var l:lista1; r:libro1);
-var
-	nue:lista1;
-begin
-	new(nue);
-	nue^.info1.isbn_libro := r.isbn;
-	nue^.info1.anio_edicion_libro := r.anio_edicion;
-	nue^.info1.codigo_genero_libro := r.codigo_genero;
-	nue^.sig := l;
-	l := nue;
-end;
-
-
-procedure cargarNodo(var a:arbol; r:libro1);
-begin
-	if (a = nil)then begin
-		new (a);
-		a^.info2.cod_autor:= r.codigo_autor;
-		a^.info2.libros:= nil;
-		agregarLista(a^.info2.libros,r);
-		a^.hi:= nil;
-		a^.hd:= nil
-	end
-	else if (r.codigo_autor < a^.info2.cod_autor)then cargarNodo(a^.hi,r)
-		else if (r.codigo_autor >a^.info2.cod_autor)then cargarNodo(a^.hd,r)
-			else agregarLista(a^.info2.libros,r);
-end;
-
-procedure cargarLibros(var a:Arbol); // INCISO A 
-var
-	l:libro1;
-begin
-	leerLibro(l);
-	while (l.isbn <>0)do begin
-		cargarNodo(a,l);
-		leerLibro(l);
-	end;
-end;		
-
-{---------------------------------------------------------------------}
-
-
-function contarlibros( l:lista1):integer;
-var
-	cant:integer;
-begin
-	cant:= 0;
-	while (l<> nil)do begin
-		cant:= cant + 1;
-		l:= l^.sig;
-	end;
-	contarlibros:= cant;
-end;
-
-
-procedure agregarLista2(var l: lista2; cod, cant: integer);
-var
-  nuevo: lista2;
-begin
-  new(nuevo);
-  nuevo^.info3.autor_code := cod;
-  nuevo^.info3.cant_libros := cant;
-  nuevo^.sig := l;
-  l := nuevo;
-end;
-
-procedure cargarLista(a: arbol; codigo: integer; var l: lista2); //INCISO B 
-begin
-  if (a <> nil) then begin
-    if (a^.info2.cod_autor > codigo) then begin
-      agregarLista2(l, a^.info2.cod_autor, contarlibros(a^.info2.libros));
-      cargarLista(a^.hi, codigo, l);
-      cargarLista(a^.hd, codigo, l);
-    end
-    else
-      cargarLista(a^.hd, codigo, l);  // sigo buscando a la derecha
+  l.isbn:= random(1000);                       { 0..999: puede salir el 0 }
+  if (l.isbn <> 0) then
+  begin
+    l.anio:= random(75) + 1950;
+    l.autor:= random(50) + 1;                  { rango chico para que se repitan }
+    l.genero:= random(15) + 1;
   end;
 end;
 
-{----------------------------------------------------------------------}
-
-procedure calcular( l:lista2; var cant,codigoautor,max:integer); // INCISO C 
+procedure AgregarAdelante (var L: lista; lib: libro);
+var
+  nuevo: lista;
 begin
-	if (l <> nil)then begin
-		if (l^.info3.cant_libros > max)then begin 
-			max:= l^.info3.cant_libros;
-			codigoautor:= l^.info3.autor_code;
-		end;
-		calcular(l^.sig, cant,codigoautor,max);
-	end;
+  new(nuevo);
+  nuevo^.dato:= lib;
+  nuevo^.sig:= L;
+  L:= nuevo;
 end;
 
-{---------------------------------------------------------------------}
+procedure AgregarAdelanteAutor (var L: listaAutores; ac: autorCant);
 var
-	a:Arbol;l:lista2; codigo,codigoautor,max,cant:integer;
+  nuevo: listaAutores;
 begin
+  new(nuevo);
+  nuevo^.dato:= ac;
+  nuevo^.sig:= L;
+  L:= nuevo;
+end;
 
-	//INCISO A 
-	randomize;
-	a:= nil;
-	cargarLibros(a);
-	
-	//INCISO B 
-	l:= nil; 
-	writeln('Ingrese un codigo: '); readln(codigo);
-	cargarLista(a,codigo,l);
-	
-	//INCISO C 
-	cant:= 0;
-	max:= -999;
-	calcular(l,cant,codigoautor,max);
+{ Arbol de listas por autor: si el autor existe, agrega el libro a su lista;
+  si no existe, crea el nodo con la lista vacia y le agrega el libro }
+procedure InsertarArbol (var a: arbol; lib: libro);
+begin
+  if (a = nil) then
+  begin
+    new(a);
+    a^.dato.autor:= lib.autor;
+    a^.dato.libros:= nil;
+    AgregarAdelante(a^.dato.libros, lib);
+    a^.HI:= nil;
+    a^.HD:= nil;
+  end
+  else if (lib.autor = a^.dato.autor) then
+    AgregarAdelante(a^.dato.libros, lib)
+  else if (lib.autor < a^.dato.autor) then
+    InsertarArbol(a^.HI, lib)
+  else
+    InsertarArbol(a^.HD, lib);
+end;
+
+{ Cantidad de elementos de una lista de libros }
+function ContarLista (L: lista): integer;
+var
+  cant: integer;
+begin
+  cant:= 0;
+  while (L <> nil) do
+  begin
+    cant:= cant + 1;
+    L:= L^.sig;
+  end;
+  ContarLista:= cant;
+end;
+
+{ Autores con codigo > cod, con poda de un solo lado.
+  Orden HD - nodo - HI con agregar adelante: lista ordenada por autor. }
+procedure RecorrerMayores (a: arbol; cod: integer; var res: listaAutores);
+var
+  ac: autorCant;
+begin
+  if (a <> nil) then
+  begin
+    if (a^.dato.autor <= cod) then
+      RecorrerMayores(a^.HD, cod, res)             { no cumple: solo derecha }
+    else
+    begin
+      RecorrerMayores(a^.HD, cod, res);
+      ac.autor:= a^.dato.autor;
+      ac.cant:= ContarLista(a^.dato.libros);
+      AgregarAdelanteAutor(res, ac);
+      RecorrerMayores(a^.HI, cod, res);
+    end;
+  end;
+end;
+
+{ Maximo RECURSIVO sobre la lista: actualiza maxCant y maxAutor }
+procedure MaximoRecursivo (L: listaAutores; var maxCant, maxAutor: integer);
+begin
+  if (L <> nil) then
+  begin
+    if (L^.dato.cant > maxCant) then
+    begin
+      maxCant:= L^.dato.cant;
+      maxAutor:= L^.dato.autor;
+    end;
+    MaximoRecursivo(L^.sig, maxCant, maxAutor);
+  end;
+end;
+
+procedure InformarLista (L: listaAutores);
+begin
+  if (L = nil) then
+    writeln('  Ninguno');
+  while (L <> nil) do
+  begin
+    writeln('  Autor ', L^.dato.autor, ': ', L^.dato.cant, ' libros');
+    L:= L^.sig;
+  end;
+end;
+
+
+{ ============================================================
+  MODULOS DE LOS INCISOS
+  ============================================================ }
+
+{ Inciso a }
+procedure CargarLibros (var a: arbol);
+var
+  lib: libro;
+begin
+  a:= nil;
+  leerLibro(lib);
+  while (lib.isbn <> 0) do
+  begin
+    InsertarArbol(a, lib);
+    leerLibro(lib);
+  end;
+end;
+
+{ Inciso b }
+procedure AutoresMayores (a: arbol; cod: integer; var res: listaAutores);
+begin
+  res:= nil;
+  RecorrerMayores(a, cod, res);
+end;
+
+{ Inciso c }
+procedure AutorConMasLibros (L: listaAutores; var maxCant, maxAutor: integer);
+begin
+  maxCant:= -1;
+  maxAutor:= 0;
+  MaximoRecursivo(L, maxCant, maxAutor);
+end;
+
+
+{ ==================== Programa principal ==================== }
+var
+  a: arbol;
+  res: listaAutores;
+  cod, maxCant, maxAutor: integer;
+begin
+  randomize;
+
+  CargarLibros(a);                                            { a }
+
+  write('Ingrese un codigo de autor: ');
+  readln(cod);
+  AutoresMayores(a, cod, res);                                { b }
+  writeln('Autores con codigo mayor a ', cod, ' y su cantidad de libros:');
+  InformarLista(res);
+
+  AutorConMasLibros(res, maxCant, maxAutor);                  { c }
+  if (maxAutor = 0) then
+    writeln('No hay autores en la lista')
+  else
+    writeln('Autor con mas libros: ', maxAutor, ' (', maxCant, ' libros)');
 end.
