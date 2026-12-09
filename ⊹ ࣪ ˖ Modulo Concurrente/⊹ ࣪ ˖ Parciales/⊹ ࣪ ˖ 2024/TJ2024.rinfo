@@ -1,0 +1,222 @@
+programa apellido_nombre
+{ ENUNCIADO - 2024 Turno J - Modulo Programacion Concurrente
+
+  IMPORTANTE: Utilice apellido_nombre como nombre del programa y como
+  nombre del archivo.
+
+  Tres robots deben realizar 3 escalones de 4x3 cada uno. Un 
+  robot fiscalizador debera indicar a cada robot que tarea debe 
+  realizar, de manera aleatoria, en cada escalon. Las tareas 
+  posibles son dos: juntar todas las flores o juntar todos los 
+  papeles. Al finalizar los 3 escalones, cada robot debera depositar
+  de a una las flores en el deposito de flores ubicado en la 
+  esquina (99,99) y de a uno los papeles en el deposito de papeles 
+  de la esquina (98,98). Una vez que los tres robots completaron los 
+  3 escalones, el fiscalizador debera vaciar el deposito que menos 
+  objetos tiene.
+
+  El fiscalizador inicia en la esquina (1,1), y los robots papeleros
+  inician en las esquinas (2,1), (32,1) y (62,1) respectivamente. }
+
+{ RESOLUCION
+  MODELO: master/slave (el fiscalizador sortea la tarea de cada 
+  escalon y recibe el resultado) + memoria compartida en dos depositos.
+
+  - Escalon de 4x3: sube 4 y avanza 3 a la derecha. 3 escalones -> 12
+    arriba y 9 a la derecha.
+    R1: (2,1)..(11,13)  R2: (32,1)..(41,13)  R3: (62,1)..(71,13).
+
+  - Tarea: 1 = juntar flores, 2 = juntar papeles. El fiscalizador manda
+    las 9 tareas (3 por robot) sin esperar: los mensajes de un mismo
+    robot llegan en orden, y cada robot recibe su tarea antes de cada
+    escalon.
+  - Esquinas: la esquina final de un escalon es la inicial del siguiente,
+    asi que cada escalon procesa las esquinas a las que LLEGA. La esquina
+    inicial (2,1) se procesa con la tarea del primer escalon.
+  - Al terminar, cada robot deposita de a una las flores en (99,99) y de
+    a uno los papeles en (98,98) (bloqueo por objeto), y manda al
+    fiscalizador: id, flores, papeles.
+  - El fiscalizador suma los totales de cada deposito y vacia el que tiene
+    menos. Si empatan, vacia el de flores. Como ya terminaron los tres,
+    no bloquea.
+  - AREAS: los dos depositos los usan los 3 robots y el fiscalizador
+    (que puede ir a cualquiera de los dos) -> AreaC. }
+
+procesos
+  {-------------------- PROCESOS DE LOS ROBOTS --------------------}
+  proceso Izquierda
+  comenzar
+    repetir 3
+      derecha
+  fin
+
+  proceso Juntar(E tarea:numero; ES f:numero; ES p:numero)
+  comenzar
+    si (tarea = 1)
+      mientras (HayFlorEnLaEsquina)
+        tomarFlor
+        f:= f+1
+    sino
+      mientras (HayPapelEnLaEsquina)
+        tomarPapel
+        p:= p+1
+  fin
+
+  proceso Escalon(E tarea:numero; ES f:numero; ES p:numero)
+  { sube 4 y avanza 3, juntando en cada esquina a la que llega;
+    empieza y termina mirando al norte }
+  comenzar
+    repetir 4
+      mover
+      Juntar(tarea,f,p)
+    derecha
+    repetir 3
+      mover
+      Juntar(tarea,f,p)
+    Izquierda
+  fin
+
+  proceso Depositar(E f:numero; E p:numero)
+  variables
+    av,ca:numero
+  comenzar
+    av:= PosAv
+    ca:= PosCa
+    repetir f
+      BloquearEsquina(99,99)     {de a una}
+      Pos(99,99)
+      depositarFlor
+      Pos(av,ca)
+      LiberarEsquina(99,99)
+    repetir p
+      BloquearEsquina(98,98)     {de a uno}
+      Pos(98,98)
+      depositarPapel
+      Pos(av,ca)
+      LiberarEsquina(98,98)
+  fin
+
+  {-------------------- PROCESOS DEL FISCALIZADOR --------------------}
+  proceso EnviarIds
+  comenzar
+    EnviarMensaje(1,R1)
+    EnviarMensaje(2,R2)
+    EnviarMensaje(3,R3)
+  fin
+
+  proceso EnviarTareas
+  variables
+    tarea:numero
+  comenzar
+    repetir 3                    {una tarea por escalon}
+      Random(tarea,1,2)
+      EnviarMensaje(tarea,R1)
+      Random(tarea,1,2)
+      EnviarMensaje(tarea,R2)
+      Random(tarea,1,2)
+      EnviarMensaje(tarea,R3)
+  fin
+
+  proceso SumarDepositos(ES totF:numero; ES totP:numero)
+  variables
+    id,f,p:numero
+  comenzar
+    repetir 3
+      RecibirMensaje(id,*)
+      si (id = 1)
+        RecibirMensaje(f,R1)
+        RecibirMensaje(p,R1)
+      sino
+        si (id = 2)
+          RecibirMensaje(f,R2)
+          RecibirMensaje(p,R2)
+        sino
+          RecibirMensaje(f,R3)
+          RecibirMensaje(p,R3)
+      totF:= totF+f
+      totP:= totP+p
+  fin
+
+  proceso VaciarFlores
+  comenzar
+    Pos(99,99)                   {ya terminaron los tres: no se bloquea}
+    mientras (HayFlorEnLaEsquina)
+      tomarFlor
+    Pos(1,1)
+  fin
+
+  proceso VaciarPapeles
+  comenzar
+    Pos(98,98)
+    mientras (HayPapelEnLaEsquina)
+      tomarPapel
+    Pos(1,1)
+  fin
+
+areas
+  area1: AreaP(2,1,11,13)
+  area2: AreaP(32,1,41,13)
+  area3: AreaP(62,1,71,13)
+  areaF: AreaP(1,1,1,1)
+  depFlores: AreaC(99,99,99,99)
+  depPapeles: AreaC(98,98,98,98)
+
+robots
+  robot Escalador
+  variables
+    id,tarea,f,p:numero
+  comenzar
+    f:= 0
+    p:= 0
+    RecibirMensaje(id,Rf)
+    RecibirMensaje(tarea,Rf)     {tarea del escalon 1}
+    Juntar(tarea,f,p)            {esquina inicial}
+    Escalon(tarea,f,p)
+    repetir 2                    {escalones 2 y 3}
+      RecibirMensaje(tarea,Rf)
+      Escalon(tarea,f,p)
+    Depositar(f,p)
+    EnviarMensaje(id,Rf)         {termine: id, flores, papeles}
+    EnviarMensaje(f,Rf)
+    EnviarMensaje(p,Rf)
+  fin
+
+  robot Fiscalizador
+  variables
+    totF,totP:numero
+  comenzar
+    totF:= 0
+    totP:= 0
+    EnviarIds
+    EnviarTareas
+    SumarDepositos(totF,totP)    {espera a los tres}
+    si (totF > totP)
+      VaciarPapeles
+    sino
+      VaciarFlores
+  fin
+
+variables
+  Rf: Fiscalizador
+  R1: Escalador
+  R2: Escalador
+  R3: Escalador
+
+comenzar
+  AsignarArea(Rf,areaF)
+  AsignarArea(Rf,depFlores)
+  AsignarArea(Rf,depPapeles)
+  AsignarArea(R1,area1)
+  AsignarArea(R2,area2)
+  AsignarArea(R3,area3)
+  AsignarArea(R1,depFlores)
+  AsignarArea(R2,depFlores)
+  AsignarArea(R3,depFlores)
+  AsignarArea(R1,depPapeles)
+  AsignarArea(R2,depPapeles)
+  AsignarArea(R3,depPapeles)
+  Iniciar(Rf,1,1)
+  Iniciar(R1,2,1)
+  Iniciar(R2,32,1)
+  Iniciar(R3,62,1)
+fin
