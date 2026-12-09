@@ -1,0 +1,210 @@
+programa apellido_nombre
+{ ENUNCIADO - 2024 Turno L - Modulo Programacion Concurrente
+
+  IMPORTANTE: Utilice apellido_nombre como nombre del programa y como
+  nombre del archivo.
+
+  Tres robots floreros realizan N intentos cada uno para recolectar flores
+  de esquinas del cuadrante comprendido entre (10,10) y (30,30). Cada
+  florero determina de manera aleatoria (entre 2 y 5) la cantidad N de
+  intentos a realizar. En cada intento, los floreros deben juntar todas las
+  flores de una esquina dentro del cuadrante. Este trabajo debe realizarse
+  siguiendo el modelo de Cliente/Servidor. La esquina debe ser solicitada a
+  un robot Servidor, quien la genera de manera aleatoria. Una vez que el
+  Servidor indica una esquina a un florero, el florero debera juntar las
+  flores de a una de dicha esquina, depositarlas en (5,5) de a una, y a
+  continuacion regresar a su esquina original.
+
+  Cuando los tres floreros completan sus intentos, el robot Servidor
+  debera juntar todas las flores de la esquina (5,5) e informar la
+  cantidad total de flores juntadas.
+
+  Los robots floreros inician en las esquinas (1,1), (2,1) y (3,1), y el
+  fiscalizador en la esquina (5,1). }
+
+{ RESOLUCION
+  MODELO: CLIENTE/SERVIDOR con cantidad de pedidos DESCONOCIDA (cada
+  florero sortea su N y el servidor no lo sabe) + memoria compartida.
+
+  - PROTOCOLO (todos los mensajes al servidor son id + booleano):
+      id, V = "dame una esquina"      id, F = "termine mis intentos"
+    El servidor atiende en un solo bucle hasta contar 3 F. Asi nunca
+    confunde un "termine" con un pedido.
+
+  - Esquina aleatoria: a dos floreros les puede tocar la misma. Ademas hay
+    que juntar "de a una" -> por cada flor: bloquear, ir, tomar UNA,
+    volver, liberar (patron "mientras seguir": la pregunta HayFlor se hace
+    ADENTRO de la esquina bloqueada).
+
+  - Deposito en (5,5) de a una: bloqueo por flor.
+
+  - El florero vuelve a su esquina original despues de cada intento
+    (cada ida a una esquina termina con Pos a su casa).
+
+  - Cuando llegan los 3 F, ya nadie deposita: el servidor va a (5,5) sin
+    bloquear, junta contando e informa.
+
+  - AREAS: cuadrante (10,10)..(30,30) -> lo usan los 3 floreros, no el
+    servidor -> AreaPC. (5,5) -> floreros y servidor (todos) -> AreaC.
+    
+  - El enunciado llama "fiscalizador" al servidor: es el mismo robot. }
+
+procesos
+  {-------------------- PROCESOS DE LOS FLOREROS --------------------}
+  proceso JuntarDeAUna(E a:numero; E c:numero; E avIni:numero; E caIni:numero; ES f:numero)
+  variables
+    seguir:boolean
+  comenzar
+    seguir:= V
+    mientras (seguir)
+      BloquearEsquina(a,c)
+      Pos(a,c)
+      si (HayFlorEnLaEsquina)    {se pregunta ADENTRO de la esquina}
+        tomarFlor
+        f:= f+1
+      sino
+        seguir:= F
+      Pos(avIni,caIni)
+      LiberarEsquina(a,c)
+  fin
+
+  proceso DepositarDeAUna(E avIni:numero; E caIni:numero; E f:numero)
+  comenzar
+    repetir f
+      BloquearEsquina(5,5)
+      Pos(5,5)
+      depositarFlor
+      Pos(avIni,caIni)
+      LiberarEsquina(5,5)
+  fin
+
+  proceso Intento(E id:numero; E avIni:numero; E caIni:numero)
+  variables
+    a,c,f:numero
+    ok:boolean
+  comenzar
+    ok:= V
+    EnviarMensaje(id,Rs)         {pido una esquina: id + V}
+    EnviarMensaje(ok,Rs)
+    RecibirMensaje(a,Rs)
+    RecibirMensaje(c,Rs)
+    f:= 0
+    JuntarDeAUna(a,c,avIni,caIni,f)
+    DepositarDeAUna(avIni,caIni,f)
+  fin
+
+  {-------------------- PROCESOS DEL SERVIDOR --------------------}
+  proceso EnviarIds
+  comenzar
+    EnviarMensaje(1,R1)
+    EnviarMensaje(2,R2)
+    EnviarMensaje(3,R3)
+  fin
+
+  proceso EnviarEsquina(E id:numero)
+  variables
+    a,c:numero
+  comenzar
+    Random(a,10,30)
+    Random(c,10,30)
+    si (id = 1)
+      EnviarMensaje(a,R1)
+      EnviarMensaje(c,R1)
+    sino
+      si (id = 2)
+        EnviarMensaje(a,R2)
+        EnviarMensaje(c,R2)
+      sino
+        EnviarMensaje(a,R3)
+        EnviarMensaje(c,R3)
+  fin
+
+  proceso Atender
+  variables
+    id,terminados:numero
+    pide:boolean
+  comenzar
+    terminados:= 0
+    mientras (terminados < 3)
+      RecibirMensaje(id,*)
+      si (id = 1)
+        RecibirMensaje(pide,R1)
+      sino
+        si (id = 2)
+          RecibirMensaje(pide,R2)
+        sino
+          RecibirMensaje(pide,R3)
+      si (pide)
+        EnviarEsquina(id)
+      sino
+        terminados:= terminados+1
+  fin
+
+  proceso JuntarDeposito(ES total:numero)
+  comenzar
+    Pos(5,5)                     {ya terminaron los tres: no se bloquea}
+    mientras (HayFlorEnLaEsquina)
+      tomarFlor
+      total:= total+1
+    Pos(5,1)
+  fin
+
+areas
+  area1: AreaP(1,1,1,1)
+  area2: AreaP(2,1,2,1)
+  area3: AreaP(3,1,3,1)
+  areaS: AreaP(5,1,5,1)
+  cuadrante: AreaPC(10,10,30,30)
+  deposito: AreaC(5,5,5,5)
+
+robots
+  robot Florero
+  variables
+    id,n,avIni,caIni:numero
+    ok:boolean
+  comenzar
+    avIni:= PosAv
+    caIni:= PosCa
+    RecibirMensaje(id,Rs)
+    Random(n,2,5)                {cada florero decide su N}
+    repetir n
+      Intento(id,avIni,caIni)
+    ok:= F
+    EnviarMensaje(id,Rs)         {termine: id + F}
+    EnviarMensaje(ok,Rs)
+  fin
+
+  robot Servidor
+  variables
+    total:numero
+  comenzar
+    total:= 0
+    EnviarIds
+    Atender                      {hasta que terminan los 3}
+    JuntarDeposito(total)
+    Informar(total)
+  fin
+
+variables
+  Rs: Servidor
+  R1: Florero
+  R2: Florero
+  R3: Florero
+
+comenzar
+  AsignarArea(Rs,areaS)
+  AsignarArea(Rs,deposito)
+  AsignarArea(R1,area1)
+  AsignarArea(R2,area2)
+  AsignarArea(R3,area3)
+  AsignarArea(R1,cuadrante)
+  AsignarArea(R2,cuadrante)
+  AsignarArea(R3,cuadrante)
+  AsignarArea(R1,deposito)
+  AsignarArea(R2,deposito)
+  AsignarArea(R3,deposito)
+  Iniciar(Rs,5,1)
+  Iniciar(R1,1,1)
+  Iniciar(R2,2,1)
+  Iniciar(R3,3,1)
+fin
