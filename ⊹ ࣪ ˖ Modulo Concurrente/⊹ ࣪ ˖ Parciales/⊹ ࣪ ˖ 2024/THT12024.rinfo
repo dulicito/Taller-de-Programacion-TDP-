@@ -1,0 +1,203 @@
+programa ApellidoNombre
+{ ENUNCIADO - 2024 Turno H, Tema 1 - Modulo Concurrente
+  IMPORTANTE: Utilice ApellidoNombre como nombre del programa 
+  y como nombre del archivo.
+
+  Tres robots recolectores deben realizar 3 cuadrados cada uno, 
+  como se ejemplifica en la figura, juntando todas las flores que 
+  encuentran a su paso. Inicialmente, un robot coordinador debera 
+  informar a cada recolector el tamanio de los cuadrados a realizar 
+  (calculado aleatoriamente entre 1 y 6). Al completar cada cuadrado, 
+  los recolectores deberan depositar de a una en la esquina (50,50) 
+  las flores encontradas y luego avisar al coordinador para que recoja 
+  las flores recien depositadas. Una vez que todos los recolectores 
+  completaron sus tareas,el coordinador debera informar cual fue el 
+  que recolecto mas flores.
+
+  Los recolectores inician en las esquinas (1,1), (10,1) y (20,1) y 
+  el coordinador en la esquina (100,100).
+
+  Referencia del diagrama: ejemplo donde dos robots hacen 3 cuadrados 
+  de 5x5 y de 6x6 respectivamente. }
+
+{ RESOLUCION
+  MODELO: master/slave (el coordinador reparte el tamanio al inicio) 
+  +PRODUCTOR/CONSUMIDOR (el recolector deposita y avisa; 
+  el coordinador recoge lo recien depositado) + maximo.
+
+  - Un tamanio por robot (el mismo para sus 3 cuadrados), como 
+    muestra la figura: un robot hace 3 de 5x5 y otro 3 de 6x6.
+
+  - Supuesto: los cuadrados se apilan hacia arriba. Cada uno arranca 
+    en su esquina inferior izquierda mirando al norte y vuelve ahi.
+
+  - PEOR CASO: 3 cuadrados de 6 -> 18 cuadras arriba y 6 a la derecha.
+    R1: (1,1)..(7,19)  R2: (10,1)..(16,19)  R3: (20,1)..(26,19).
+
+  - Aviso al coordinador: id + cantidad depositada. El coordinador 
+    suma por robot CON LOS MENSAJES, no con lo que encuentra: en (50,50) 
+    puede haber flores de otro robot que esta depositando en ese momento.
+
+  - Son 9 avisos en total (3 robots x 3 cuadrados): repetir 9.
+
+  - (50,50) la usan los 3 recolectores y el coordinador (todos) -> AreaC.
+    El coordinador TAMBIEN bloquea al recoger: va mientras los 
+    demas pueden seguir depositando.
+    
+  - Empate: se informa el de id mas chico. }
+
+procesos
+  {-------------------- PROCESOS DE LOS RECOLECTORES --------------------}
+  proceso JuntarFlores(ES flores:numero)
+  comenzar
+    mientras (HayFlorEnLaEsquina)
+      tomarFlor
+      flores:= flores+1
+  fin
+
+  proceso Cuadrado(E lado:numero; ES flores:numero)
+  { arranca en la esquina inferior izquierda mirando al norte y vuelve ahi }
+  comenzar
+    repetir 4
+      repetir lado
+        JuntarFlores(flores)
+        mover
+      derecha
+  fin
+
+  proceso DepositarDeAUna(E flores:numero)
+  variables
+    av,ca:numero
+  comenzar
+    av:= PosAv
+    ca:= PosCa
+    repetir flores
+      BloquearEsquina(50,50)     {bloquear ANTES de ir}
+      Pos(50,50)
+      depositarFlor
+      Pos(av,ca)
+      LiberarEsquina(50,50)      {liberar DESPUES de salir}
+  fin
+
+  proceso CuadradoYDeposito(E id:numero; E lado:numero)
+  variables
+    flores:numero
+  comenzar
+    flores:= 0
+    Cuadrado(lado,flores)
+    DepositarDeAUna(flores)
+    EnviarMensaje(id,Rc)         {aviso: recien deposite}
+    EnviarMensaje(flores,Rc)
+  fin
+
+  {-------------------- PROCESOS DEL COORDINADOR --------------------}
+  proceso EnviarIds
+  comenzar
+    EnviarMensaje(1,R1)
+    EnviarMensaje(2,R2)
+    EnviarMensaje(3,R3)
+  fin
+
+  proceso EnviarTamanios
+  variables
+    tam:numero
+  comenzar
+    Random(tam,1,6)
+    EnviarMensaje(tam,R1)
+    Random(tam,1,6)
+    EnviarMensaje(tam,R2)
+    Random(tam,1,6)
+    EnviarMensaje(tam,R3)
+  fin
+
+  proceso RecogerDeposito
+  comenzar
+    BloquearEsquina(50,50)       {otro puede estar depositando}
+    Pos(50,50)
+    mientras (HayFlorEnLaEsquina)
+      tomarFlor
+    Pos(100,100)
+    LiberarEsquina(50,50)
+  fin
+
+  proceso AtenderAvisos(ES tot1:numero; ES tot2:numero; ES tot3:numero)
+  variables
+    id,cant:numero
+  comenzar
+    repetir 9                    {3 robots x 3 cuadrados}
+      RecibirMensaje(id,*)
+      si (id = 1)
+        RecibirMensaje(cant,R1)
+        tot1:= tot1+cant
+      sino
+        si (id = 2)
+          RecibirMensaje(cant,R2)
+          tot2:= tot2+cant
+        sino
+          RecibirMensaje(cant,R3)
+          tot3:= tot3+cant
+      si (cant > 0)
+        RecogerDeposito
+  fin
+
+areas
+  area1: AreaP(1,1,7,19)
+  area2: AreaP(10,1,16,19)
+  area3: AreaP(20,1,26,19)
+  areaC: AreaP(100,100,100,100)
+  deposito: AreaC(50,50,50,50)
+
+robots
+  robot Recolector
+  variables
+    id,lado:numero
+  comenzar
+    RecibirMensaje(id,Rc)
+    RecibirMensaje(lado,Rc)        {tamanio de mis cuadrados}
+    CuadradoYDeposito(id,lado)     {cuadrado 1}
+    repetir 2                      {cuadrados 2 y 3}
+      Pos(PosAv,PosCa+lado)        {subo al inicio del siguiente}
+      CuadradoYDeposito(id,lado)
+  fin
+
+  robot Coordinador
+  variables
+    tot1,tot2,tot3,max,idMax:numero
+  comenzar
+    tot1:= 0
+    tot2:= 0
+    tot3:= 0
+    EnviarIds
+    EnviarTamanios
+    AtenderAvisos(tot1,tot2,tot3)
+    max:= tot1
+    idMax:= 1
+    si (tot2 > max)
+      max:= tot2
+      idMax:= 2
+    si (tot3 > max)
+      max:= tot3
+      idMax:= 3
+    Informar(idMax)
+  fin
+
+variables
+  Rc: Coordinador
+  R1: Recolector
+  R2: Recolector
+  R3: Recolector
+
+comenzar
+  AsignarArea(Rc,areaC)
+  AsignarArea(R1,area1)
+  AsignarArea(R2,area2)
+  AsignarArea(R3,area3)
+  AsignarArea(R1,deposito)
+  AsignarArea(R2,deposito)
+  AsignarArea(R3,deposito)
+  AsignarArea(Rc,deposito)
+  Iniciar(Rc,100,100)
+  Iniciar(R1,1,1)
+  Iniciar(R2,10,1)
+  Iniciar(R3,20,1)
+fin
