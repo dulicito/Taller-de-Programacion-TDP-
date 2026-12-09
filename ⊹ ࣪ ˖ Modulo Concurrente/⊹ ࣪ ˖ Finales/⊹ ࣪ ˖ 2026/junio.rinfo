@@ -1,0 +1,167 @@
+programa apellido_nombre
+{ ENUNCIADO - Final 23/06/2026 - Modulo Concurrente
+
+  Realice un programa formado por 4 robots corredores y un jefe.
+  Los corredores deben colaborar para juntar todos los papeles que existen
+  en la esquina (5,5). Para eso, cada corredor toma de a un papel por vez.
+
+  Apenas cada corredor detecta que en la esquina (5,5) no hay mas papeles,
+  comenzara a recorrer su avenida juntando todas las flores. Este
+  recorrido termina al llegar a calle 10.
+
+  Para finalizar, el jefe debe informar: el robot que junto mas papeles de
+  la esquina (5,5) y el robot que junto mas flores en su recorrido.
+  
+  El jefe inicia en (1,1). El corredor 1 inicia en (8,1) y recorre la
+  avenida 8. El corredor 2 inicia en (10,1) y recorre la avenida 10. El
+  corredor 3 inicia en (12,1) y recorre la avenida 12. El corredor 4
+  inicia en (14,1) y recorre la avenida 14. }
+
+{ RESOLUCION
+  MODELO: competir por un recurso de a uno hasta que se acabe ("mientras
+  seguir") + recorrido + dos maximos (master/slave: el jefe recibe y
+  calcula).
+
+  IDS: el jefe manda 1..4 a R1..R4.
+
+  PARTE 1 - PAPELES DE (5,5):
+  - (5,5) la usan los 4 corredores -> bloquear.
+  - "De a un papel por vez": en cada vuelta bloquear, ir, preguntar si
+    hay papel DENTRO de la esquina bloqueada (si: tomo UNO y cuento; no:
+    seguir:= F), volver a mi esquina de inicio, liberar.
+  - Se pregunta ADENTRO y con la esquina bloqueada: si preguntara antes de
+    bloquear, otro robot podria llevarse el ultimo papel mientras yo
+    espero, y yo haria tomarPapel sin papel.
+
+  PARTE 2 - RECORRIDO:
+  - "Apenas detecta que no hay mas papeles" arranca su avenida: no espera
+    a los demas (no hay barrera).
+  - Esta en (av,1) mirando al norte (Pos no cambia la orientacion): junta
+    todas las flores de calle 1 y repetir 9: mover + juntar todas (calles
+    2..10).
+
+  INFORME: cada corredor manda id + papeles + flores. El jefe recibe 4
+  informes (id con *, y los datos de ESE robot) y calcula los dos maximos
+  por separado. Empate: queda el primero que llego (comparo con >).
+
+  AREAS: cada avenida (calles 1..10) -> AreaP de su corredor. (5,5): los 4
+  corredores, no el jefe -> AreaPC. Jefe (1,1) -> AreaP. }
+
+procesos
+  {-------------------- PROCESOS DEL CORREDOR --------------------}
+  proceso JuntarPapeles(E av:numero; E ca:numero; ES cantP:numero)
+  variables
+    seguir:boolean
+  comenzar
+    seguir:= V
+    mientras (seguir)
+      BloquearEsquina(5,5)       {la usan los 4 corredores}
+      Pos(5,5)
+      si (HayPapelEnLaEsquina)   {pregunto ADENTRO, con la esquina bloqueada}
+        tomarPapel               {de a UN papel por vez}
+        cantP:= cantP+1
+      sino
+        seguir:= F               {no hay mas papeles}
+      Pos(av,ca)
+      LiberarEsquina(5,5)        {liberar DESPUES de salir}
+  fin
+
+  proceso JuntarFlores(ES cantF:numero)
+  comenzar
+    mientras (HayFlorEnLaEsquina)
+      tomarFlor
+      cantF:= cantF+1
+  fin
+
+  proceso RecorrerAvenida(ES cantF:numero)
+  comenzar
+    JuntarFlores(cantF)          {calle 1}
+    repetir 9                    {calles 2..10}
+      mover
+      JuntarFlores(cantF)
+  fin
+
+  {-------------------- PROCESOS DEL JEFE --------------------}
+  proceso EnviarIds
+  comenzar
+    EnviarMensaje(1,R1)
+    EnviarMensaje(2,R2)
+    EnviarMensaje(3,R3)
+    EnviarMensaje(4,R4)
+  fin
+
+  proceso RecibirInformes(ES idMaxP:numero; ES idMaxF:numero)
+  variables
+    id,p,f,maxP,maxF:numero
+  comenzar
+    maxP:= -1
+    maxF:= -1
+    repetir 4
+      RecibirMensaje(id,*)
+      si (id = 1)
+        RecibirMensaje(p,R1)
+        RecibirMensaje(f,R1)
+      sino
+        si (id = 2)
+          RecibirMensaje(p,R2)
+          RecibirMensaje(f,R2)
+        sino
+          si (id = 3)
+            RecibirMensaje(p,R3)
+            RecibirMensaje(f,R3)
+          sino
+            RecibirMensaje(p,R4)
+            RecibirMensaje(f,R4)
+      si (p > maxP)              {maximo de papeles}
+        maxP:= p
+        idMaxP:= id
+      si (f > maxF)              {maximo de flores}
+        maxF:= f
+        idMaxF:= id
+  fin
+
+areas
+  areaJ: AreaP(1,1,1,1)
+  esquina: AreaPC(5,5,5,5)
+  av8: AreaP(8,1,8,10)
+  av10: AreaP(10,1,10,10)
+  av12: AreaP(12,1,12,10)
+  av14: AreaP(14,1,14,10)
+
+robots
+  robot Corredor
+  variables
+    id,av,ca,cantP,cantF:numero
+  comenzar
+    av:= PosAv
+    ca:= PosCa
+    cantP:= 0
+    cantF:= 0
+    RecibirMensaje(id,Rj)
+    JuntarPapeles(av,ca,cantP)
+    RecorrerAvenida(cantF)       {apenas se acabaron los papeles}
+    EnviarMensaje(id,Rj)         {informo: id + papeles + flores}
+    EnviarMensaje(cantP,Rj)
+    EnviarMensaje(cantF,Rj)
+  fin
+
+  robot Jefe
+  variables
+    idMaxP,idMaxF:numero
+  comenzar
+    idMaxP:= 0
+    idMaxF:= 0
+    EnviarIds
+    RecibirInformes(idMaxP,idMaxF)
+    Informar(idMaxP)             {el que junto mas papeles}
+    Informar(idMaxF)             {el que junto mas flores}
+  fin
+
+variables
+  Rj: Jefe
+  R1: Corredor
+  R2: Corredor
+  R3: Corredor
+  R4: Corredor
+
+comenzar

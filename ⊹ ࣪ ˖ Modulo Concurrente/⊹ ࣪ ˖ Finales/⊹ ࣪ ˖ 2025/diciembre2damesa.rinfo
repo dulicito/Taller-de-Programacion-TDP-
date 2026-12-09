@@ -1,0 +1,258 @@
+programa apellido_nombre
+{ ENUNCIADO - Final 16/12/2025 (segunda mesa de diciembre) - Modulo
+  Concurrente
+
+  Cuatro robots deben jugar una carrera en dos etapas (clasificacion y
+  final). Los robots comienzan en (1,1), (1,2), (1,3) y (1,4), esquinas en
+  donde aprovechan a vaciar sus bolsas (que podrian estar llenas de flores
+  y papeles). Al finalizar la carrera, los cuatro robots deben volver a su
+  esquina de inicio.
+
+  La primera etapa de la carrera (la clasificacion) va desde la avenida 2
+  hasta la avenida 20; cada uno de los robots hara el recorrido sobre la
+  calle en la cual comienza y consiste en lo siguiente:
+
+  a) Todos los robots deben comenzar al mismo tiempo recorriendo su calle
+  juntando solo una flor por esquina (si hubiera). 
+  b) Al llegar al finaldel recorrido deberan dejar todas las flores juntadas 
+  en (1,6). Las flores deben ser depositadas de a una. 
+  c) Los dos robots que vacien primero su bolsa pasan a la final.
+
+  Finalizada la primera etapa se da comienzo a la segunda (la final), que
+  va desde la avenida 20 hasta la avenida 2; cada uno de los dos robots
+  finalistas hara el recorrido sobre su misma calle y consiste en lo
+  siguiente:
+
+  a) Ambos finalistas deben comenzar al mismo tiempo recorriendo su calle
+  juntando solo un papel por esquina (si hubiera). 
+  b) Al llegar al final de la calle deberan dejar todos los papeles 
+  juntados en (1,6). Los papeles deben ser depositados de a uno. 
+  c) El robot que vacie primero su bolsa es el ganador.
+  
+  El comienzo de la carrera, la determinacion de los finalistas, el
+  comienzo de la segunda etapa y el informar quien es el robot ganador son
+  tareas de un robot fiscalizador que estara ubicado en (1,5). }
+
+{ RESOLUCION
+  MODELO: barrera con coordinador en dos etapas + "solo una por esquina
+  (si hubiera)" + vaciar la bolsa + los primeros en terminar.
+
+  IDS: el fiscalizador manda 1..4 a R1..R4.
+
+  LARGADA (barrera 1): cada robot vacia su bolsa en su esquina de inicio
+  (mientras HayFlorEnLaBolsa / mientras HayPapelEnLaBolsa) y avisa al
+  fiscalizador (id). El fiscalizador espera los 4 avisos y manda V a
+  todos: arrancan al mismo tiempo.
+
+  ETAPA 1 (clasificacion):
+  - Gira a la derecha (mira al este) y repetir 19: mover + "si hay flor,
+    tomo UNA" (av 2..20).
+  - Deposita en (1,6) DE A UNA: por cada flor bloquear, ir, depositar,
+    volver al final de su calle, liberar. (1,6) la usan los 4 -> bloquear.
+  - "Los dos que vacien primero su bolsa": cada robot avisa (id) cuando
+    deposita la ULTIMA flor, y lo hace ANTES de liberar (1,6). Como
+    mientras tiene la esquina nadie mas puede depositar, el orden en que
+    llegan los avisos es el orden en que vaciaron la bolsa. Si no junto
+    ninguna flor, su bolsa ya esta vacia y avisa enseguida.
+  - El fiscalizador: los 2 primeros ids son los finalistas; recibe los
+    otros 2 avisos (barrera 2: la etapa 1 termino para todos) y recien ahi
+    manda V a los finalistas (largada de la final, al mismo tiempo) y F a
+    los otros dos.
+
+  ETAPA 2 (final):
+  - El finalista esta en (20,calle) mirando al este: gira 2 veces (mira al
+    oeste). La av 20 tambien es parte del recorrido: primero "si hay
+    papel, tomo UNO" ahi, despues repetir 18: mover + lo mismo (av 19..2).
+  - Deposita los papeles de a uno igual que en la etapa 1 y avisa al
+    vaciar la bolsa. El primer id que recibe el fiscalizador es el ganador
+    -> Informar. Despues recibe el aviso del otro.
+
+  FIN: todos vuelven a su esquina de inicio con Pos(1,calle).
+  SUPUESTO: los que no clasifican terminan su carrera al recibir F y ahi
+  vuelven a su esquina de inicio.
+
+  AREAS: cada calle (av 1..20) -> AreaP de su robot. Deposito (1,6): los
+  4 corredores (no el fiscalizador) -> AreaPC. Fiscalizador (1,5) ->
+  AreaP. }
+
+procesos
+  {-------------------- PROCESOS DEL CORREDOR --------------------}
+  proceso VaciarBolsa
+  comenzar
+    mientras (HayFlorEnLaBolsa)
+      depositarFlor
+    mientras (HayPapelEnLaBolsa)
+      depositarPapel
+  fin
+
+  proceso Clasificacion(ES cant:numero)
+  comenzar
+    derecha                      {miro al este}
+    repetir 19                   {av 2..20}
+      mover
+      si (HayFlorEnLaEsquina)    {solo UNA por esquina}
+        tomarFlor
+        cant:= cant+1
+  fin
+
+  proceso Final(ES cant:numero)
+  comenzar
+    repetir 2                    {miro al oeste}
+      derecha
+    si (HayPapelEnLaEsquina)     {av 20}
+      tomarPapel
+      cant:= cant+1
+    repetir 18                   {av 19..2}
+      mover
+      si (HayPapelEnLaEsquina)   {solo UNO por esquina}
+        tomarPapel
+        cant:= cant+1
+  fin
+
+  proceso Depositar(E id:numero; E cant:numero; E tipo:numero; E av:numero; E ca:numero)
+  { tipo 1 = flores, tipo 2 = papeles. De a uno; aviso al vaciar la bolsa }
+  variables
+    resto:numero
+  comenzar
+    si (cant = 0)
+      EnviarMensaje(id,Rf)       {no junte nada: mi bolsa ya esta vacia}
+    sino
+      resto:= cant-1
+      repetir resto
+        BloquearEsquina(1,6)
+        Pos(1,6)
+        si (tipo = 1)
+          depositarFlor
+        sino
+          depositarPapel
+        Pos(av,ca)
+        LiberarEsquina(1,6)
+      BloquearEsquina(1,6)       {el ultimo}
+      Pos(1,6)
+      si (tipo = 1)
+        depositarFlor
+      sino
+        depositarPapel
+      Pos(av,ca)
+      EnviarMensaje(id,Rf)       {vacie la bolsa: aviso ANTES de liberar}
+      LiberarEsquina(1,6)
+  fin
+
+  {-------------------- PROCESOS DEL FISCALIZADOR --------------------}
+  proceso EnviarIds
+  comenzar
+    EnviarMensaje(1,R1)
+    EnviarMensaje(2,R2)
+    EnviarMensaje(3,R3)
+    EnviarMensaje(4,R4)
+  fin
+
+  proceso Largada
+  variables
+    id:numero
+  comenzar
+    repetir 4                    {espero que los 4 vacien su bolsa}
+      RecibirMensaje(id,*)
+    EnviarMensaje(V,R1)
+    EnviarMensaje(V,R2)
+    EnviarMensaje(V,R3)
+    EnviarMensaje(V,R4)
+  fin
+
+  proceso Clasificados(ES f1:numero; ES f2:numero)
+  variables
+    id:numero
+  comenzar
+    RecibirMensaje(f1,*)         {los 2 primeros en vaciar la bolsa}
+    RecibirMensaje(f2,*)
+    repetir 2                    {los otros 2: termino la etapa 1}
+      RecibirMensaje(id,*)
+  fin
+
+  proceso AvisarFinalistas(E f1:numero; E f2:numero)
+  { V = sos finalista (y largada de la final), F = quedaste afuera }
+  comenzar
+    si ((f1 = 1) | (f2 = 1))
+      EnviarMensaje(V,R1)
+    sino
+      EnviarMensaje(F,R1)
+    si ((f1 = 2) | (f2 = 2))
+      EnviarMensaje(V,R2)
+    sino
+      EnviarMensaje(F,R2)
+    si ((f1 = 3) | (f2 = 3))
+      EnviarMensaje(V,R3)
+    sino
+      EnviarMensaje(F,R3)
+    si ((f1 = 4) | (f2 = 4))
+      EnviarMensaje(V,R4)
+    sino
+      EnviarMensaje(F,R4)
+  fin
+
+areas
+  calle1: AreaP(1,1,20,1)
+  calle2: AreaP(1,2,20,2)
+  calle3: AreaP(1,3,20,3)
+  calle4: AreaP(1,4,20,4)
+  areaF: AreaP(1,5,1,5)
+  deposito: AreaPC(1,6,1,6)
+
+robots
+  robot Corredor
+  variables
+    id,ca,cant:numero
+    ok,finalista:boolean
+  comenzar
+    ca:= PosCa
+    RecibirMensaje(id,Rf)
+    VaciarBolsa
+    EnviarMensaje(id,Rf)         {listo para largar}
+    RecibirMensaje(ok,Rf)        {largada}
+    cant:= 0
+    Clasificacion(cant)
+    Depositar(id,cant,1,20,ca)
+    RecibirMensaje(finalista,Rf)
+    si (finalista)
+      cant:= 0
+      Final(cant)
+      Depositar(id,cant,2,2,ca)
+    Pos(1,ca)                    {vuelvo a mi esquina de inicio}
+  fin
+
+  robot Fiscalizador
+  variables
+    f1,f2,ganador,id:numero
+  comenzar
+    EnviarIds
+    Largada
+    Clasificados(f1,f2)
+    AvisarFinalistas(f1,f2)
+    RecibirMensaje(ganador,*)    {el primero de la final}
+    Informar(ganador)
+    RecibirMensaje(id,*)         {el otro finalista}
+  fin
+
+variables
+  Rf: Fiscalizador
+  R1: Corredor
+  R2: Corredor
+  R3: Corredor
+  R4: Corredor
+
+comenzar
+  AsignarArea(R1,calle1)
+  AsignarArea(R2,calle2)
+  AsignarArea(R3,calle3)
+  AsignarArea(R4,calle4)
+  AsignarArea(Rf,areaF)
+  AsignarArea(R1,deposito)
+  AsignarArea(R2,deposito)
+  AsignarArea(R3,deposito)
+  AsignarArea(R4,deposito)
+  Iniciar(R1,1,1)
+  Iniciar(R2,1,2)
+  Iniciar(R3,1,3)
+  Iniciar(R4,1,4)
+  Iniciar(Rf,1,5)
+fin
