@@ -1,0 +1,225 @@
+programa apellido_nombre
+{ ENUNCIADO - 2024 Turno G - Modulo Programacion 
+Concurrente
+IMPORTANTE: Utilice apellido_nombre como nombre del 
+programa y como nombre del archivo.
+
+  Dos robots recolectores deben limpiar las esquinas de 
+  las avenidas 4 a la11. Uno de los robots limpiara las 
+  avenidas pares, y el otro las impares.Cada vez que finalizan 
+  una avenida, deberan depositar de a uno todo lo recolectado 
+  en una esquina aleatoria indicada por un robot coordinador,
+  comprendida entre las esquinas (40,40) y (45,45).
+
+  Una vez que ambos robots finalizaron, el robot coordinador 
+  debera limpiar todas las esquinas del cuadrante comprendido 
+  entre las esquinas (40,40) y(45,45), e informar que robot 
+  recolector finalizo primero.
+
+  Los robots recolectores inician en la esquina (4,1) y (5,1), 
+  y el robot coordinador en la esquina (1,1). }
+
+{ RESOLUCION
+  MODELO: cliente/servidor (el recolector pide una esquina 
+  y espera la respuesta) + memoria compartida (esquina aleatoria) 
+  + el primero en terminar.
+
+  - R1 hace las avenidas 4, 6, 8 y 10; R2 las 5, 7, 9 y 11. 
+  Cada avenida entera: calles 1 a 100. Despues de cada avenida pide 
+  una esquina al coordinador y deposita ahi de a uno.
+
+  - A los dos les puede tocar la misma esquina aleatoria -> se 
+  bloquea por cada objeto.
+
+  - PROTOCOLO (todos los mensajes al coordinador son id + booleano):
+      id, V = "dame una esquina"      id, F = "termine"
+    Asi el coordinador nunca confunde un "termine" con un pedido, 
+    aunque un robot termine antes que el otro.
+
+  - El coordinador atiende hasta contar 2 "termine". El primer F 
+  es el que finalizo primero.
+
+  - Cuando llegan los 2 F, ya nadie deposita: el coordinador limpia 
+  el cuadrante (avenidas 40 a 45, calles 40 a 45) sin bloquear.
+
+  - AREAS: avenidas 4 a 11 -> las usan los 2 recolectores (no el
+    coordinador) -> AreaPC. Cuadrante: recolectores y coordinador 
+    (todos)
+    
+    -> AreaC. Esquina del coordinador -> AreaP. }
+
+procesos
+  {-------------------- PROCESOS DEL COORDINADOR --------------------}
+  proceso EnviarIds
+  comenzar
+    EnviarMensaje(1,R1)
+    EnviarMensaje(2,R2)
+  fin
+
+  proceso EnviarEsquina(E id:numero)
+  variables
+    av,ca:numero
+  comenzar
+    Random(av,40,45)
+    Random(ca,40,45)
+    si (id = 1)
+      EnviarMensaje(av,R1)
+      EnviarMensaje(ca,R1)
+    sino
+      EnviarMensaje(av,R2)
+      EnviarMensaje(ca,R2)
+  fin
+
+  proceso Atender(ES idPri:numero)
+  variables
+    id,terminados:numero
+    pide:boolean
+  comenzar
+    terminados:= 0
+    mientras (terminados < 2)
+      RecibirMensaje(id,*)
+      si (id = 1)
+        RecibirMensaje(pide,R1)
+      sino
+        RecibirMensaje(pide,R2)
+      si (pide)
+        EnviarEsquina(id)
+      sino
+        terminados:= terminados+1
+        si (terminados = 1)       {el primero que termino}
+          idPri:= id
+  fin
+
+  proceso LimpiarEsquina
+  comenzar
+    mientras (HayFlorEnLaEsquina)
+      tomarFlor
+    mientras (HayPapelEnLaEsquina)
+      tomarPapel
+  fin
+
+  proceso LimpiarAvenidaCuadrante
+  comenzar
+    repetir 5
+      LimpiarEsquina
+      mover
+    LimpiarEsquina
+  fin
+
+  proceso LimpiarCuadrante
+  comenzar
+    Pos(40,40)                  {ir al cuadrante}
+    LimpiarAvenidaCuadrante     {avenida 40}
+    repetir 5                   {avenidas 41 a 45}
+      Pos(PosAv+1,40)
+      LimpiarAvenidaCuadrante
+  fin
+
+  {-------------------- PROCESOS DE LOS RECOLECTORES --------------------}
+  proceso JuntarFlores(ES flores:numero)
+  comenzar
+    mientras (HayFlorEnLaEsquina)
+      tomarFlor
+      flores:= flores+1
+  fin
+
+  proceso JuntarPapeles(ES papeles:numero)
+  comenzar
+    mientras (HayPapelEnLaEsquina)
+      tomarPapel
+      papeles:= papeles+1
+  fin
+
+  proceso RecorrerAvenida(ES flores:numero; ES papeles:numero)
+  comenzar
+    repetir 99
+      JuntarFlores(flores)
+      JuntarPapeles(papeles)
+      mover
+    JuntarFlores(flores)       {calle 100}
+    JuntarPapeles(papeles)
+  fin
+
+  proceso DepositarDeAUno(E flores:numero; E papeles:numero; E a:numero; E c:numero)
+  variables
+    av,ca:numero
+  comenzar
+    av:= PosAv
+    ca:= PosCa
+    repetir flores
+      BloquearEsquina(a,c)     {bloquear ANTES de ir}
+      Pos(a,c)
+      depositarFlor
+      Pos(av,ca)
+      LiberarEsquina(a,c)      {liberar DESPUES de salir}
+    repetir papeles
+      BloquearEsquina(a,c)
+      Pos(a,c)
+      depositarPapel
+      Pos(av,ca)
+      LiberarEsquina(a,c)
+  fin
+
+  proceso TrabajarAvenida(E id:numero)
+  variables
+    flores,papeles,a,c:numero
+    ok:boolean
+  comenzar
+    flores:= 0
+    papeles:= 0
+    RecorrerAvenida(flores,papeles)
+    ok:= V
+    EnviarMensaje(id,Rc)       {pido esquina: id + V}
+    EnviarMensaje(ok,Rc)
+    RecibirMensaje(a,Rc)
+    RecibirMensaje(c,Rc)
+    DepositarDeAUno(flores,papeles,a,c)
+  fin
+
+areas
+  avenidas: AreaPC(4,1,11,100)
+  cuadrante: AreaC(40,40,45,45)
+  areaC: AreaP(1,1,1,1)
+
+robots
+  robot Recolector
+  variables
+    id:numero
+    ok:boolean
+  comenzar
+    RecibirMensaje(id,Rc)
+    TrabajarAvenida(id)        {primera avenida}
+    repetir 3                  {las otras tres, de a dos avenidas}
+      Pos(PosAv+2,1)
+      TrabajarAvenida(id)
+    ok:= F
+    EnviarMensaje(id,Rc)       {termine: id + F}
+    EnviarMensaje(ok,Rc)
+  fin
+
+  robot Coordinador
+  variables
+    idPri:numero
+  comenzar
+    EnviarIds
+    Atender(idPri)
+    Informar(idPri)
+    LimpiarCuadrante
+  fin
+
+variables
+  Rc: Coordinador
+  R1: Recolector
+  R2: Recolector
+
+comenzar
+  AsignarArea(Rc,areaC)
+  AsignarArea(Rc,cuadrante)
+  AsignarArea(R1,avenidas)
+  AsignarArea(R1,cuadrante)
+  AsignarArea(R2,avenidas)
+  AsignarArea(R2,cuadrante)
+  Iniciar(Rc,1,1)
+  Iniciar(R1,4,1)
+  Iniciar(R2,5,1)
+fin
