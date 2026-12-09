@@ -1,0 +1,184 @@
+programa apellido_nombre
+{ ENUNCIADO - Final 30/11/2023 - Modulo Concurrente
+
+  Implemente el siguiente juego: existe un area compartida delimitada por
+  las esquinas (1,1) (20,20), dos robots jugadores y un robot
+  fiscalizador.
+
+  Ambos robots jugadores juegan simultaneamente y durante el juego tienen
+  cinco intentos para posicionarse en una esquina del area compartida
+  determinada al azar (elegida por el robot fiscalizador), juntan todas las
+  flores de esa esquina y vuelven a su esquina original informando al
+  fiscalizador cuantas flores juntaron en dicha esquina.
+
+  Cuando los dos robots jugadores finalizan sus cinco intentos, el robot
+  fiscalizador determinara e informara quien es el robot ganador (el que
+  mas flores junto en total).
+
+  El robot perdedor se debe posicionar en la esquina (25,25) y depositar
+  todas las flores juntadas por el.
+
+  Notas: los robots jugadores se posicionan inicialmente en (21,21),
+  (22,22) y el robot fiscalizador en la esquina (23,23). }
+
+{ RESOLUCION
+  MODELO: master/slave (el fiscalizador elige las esquinas y recibe los
+  resultados) + esquina aleatoria compartida (bloquear) + maximo + V/F al
+  final para que el perdedor deposite.
+
+  - El fiscalizador sortea las 5 esquinas de cada jugador y se las manda
+    al principio, sin esperar: los mensajes de un mismo emisor llegan en
+    orden, y cada jugador recibe la esquina de cada intento justo antes de
+    hacerlo. Asi los dos juegan simultaneamente sin esperar al
+    fiscalizador entre intentos (maxima concurrencia).
+
+  - A los dos les puede tocar la misma esquina -> bloquear, ir, juntar
+    todo, VOLVER a su esquina original y recien ahi liberar.
+
+  - Despues de cada intento el jugador informa id + cantidad de ESA
+    esquina. El fiscalizador recibe 10 informes (2 jugadores x 5 intentos)
+    y suma por jugador.
+
+  - Al final: informa el ganador y le manda V al ganador y F al perdedor
+    (los dos reciben respuesta y terminan). El que recibe F va a (25,25) y
+    deposita todo lo que junto.
+
+  - (25,25) la usa un solo robot (el perdedor), pero no se sabe cual: se
+    le asigna a los dos jugadores -> AreaPC. No hace falta bloquear: va
+    uno solo. Empate: se toma como ganador al jugador 1.
+    
+  - AREAS: area de juego (1,1)..(20,20): los 2 jugadores, no el
+    fiscalizador -> AreaPC. Esquinas de inicio -> AreaP. }
+
+procesos
+  {-------------------- PROCESOS DE LOS JUGADORES --------------------}
+  proceso Intento(E id:numero; E avIni:numero; E caIni:numero; ES total:numero)
+  variables
+    a,c,cant:numero
+  comenzar
+    RecibirMensaje(a,Rf)         {esquina de este intento}
+    RecibirMensaje(c,Rf)
+    cant:= 0
+    BloquearEsquina(a,c)         {al otro le puede tocar la misma}
+    Pos(a,c)
+    mientras (HayFlorEnLaEsquina)
+      tomarFlor
+      cant:= cant+1
+    Pos(avIni,caIni)             {vuelvo a mi esquina original}
+    LiberarEsquina(a,c)          {liberar DESPUES de salir}
+    total:= total+cant
+    EnviarMensaje(id,Rf)         {informo: id + flores de esta esquina}
+    EnviarMensaje(cant,Rf)
+  fin
+
+  proceso DepositarTodo(E total:numero)
+  comenzar
+    Pos(25,25)
+    repetir total
+      depositarFlor
+  fin
+
+  {-------------------- PROCESOS DEL FISCALIZADOR --------------------}
+  proceso EnviarIds
+  comenzar
+    EnviarMensaje(1,J1)
+    EnviarMensaje(2,J2)
+  fin
+
+  proceso EnviarEsquinas
+  variables
+    a,c:numero
+  comenzar
+    repetir 5                    {una esquina por intento}
+      Random(a,1,20)
+      Random(c,1,20)
+      EnviarMensaje(a,J1)
+      EnviarMensaje(c,J1)
+      Random(a,1,20)
+      Random(c,1,20)
+      EnviarMensaje(a,J2)
+      EnviarMensaje(c,J2)
+  fin
+
+  proceso RecibirInformes(ES tot1:numero; ES tot2:numero)
+  variables
+    id,cant:numero
+  comenzar
+    repetir 10                   {2 jugadores x 5 intentos}
+      RecibirMensaje(id,*)
+      si (id = 1)
+        RecibirMensaje(cant,J1)
+        tot1:= tot1+cant
+      sino
+        RecibirMensaje(cant,J2)
+        tot2:= tot2+cant
+  fin
+
+  proceso AvisarResultado(E ganador:numero)
+  comenzar
+    si (ganador = 1)
+      EnviarMensaje(V,J1)
+      EnviarMensaje(F,J2)
+    sino
+      EnviarMensaje(V,J2)
+      EnviarMensaje(F,J1)
+  fin
+
+areas
+  areaJuego: AreaPC(1,1,20,20)
+  inicio1: AreaP(21,21,21,21)
+  inicio2: AreaP(22,22,22,22)
+  areaF: AreaP(23,23,23,23)
+  deposito: AreaPC(25,25,25,25)
+
+robots
+  robot Jugador
+  variables
+    id,avIni,caIni,total:numero
+    gane:boolean
+  comenzar
+    avIni:= PosAv
+    caIni:= PosCa
+    total:= 0
+    RecibirMensaje(id,Rf)
+    repetir 5
+      Intento(id,avIni,caIni,total)
+    RecibirMensaje(gane,Rf)      {V = gane, F = perdi}
+    si ~(gane)
+      DepositarTodo(total)
+  fin
+
+  robot Fiscalizador
+  variables
+    tot1,tot2,ganador:numero
+  comenzar
+    tot1:= 0
+    tot2:= 0
+    EnviarIds
+    EnviarEsquinas
+    RecibirInformes(tot1,tot2)   {espera los 10 informes}
+    si (tot2 > tot1)
+      ganador:= 2
+    sino
+      ganador:= 1
+    Informar(ganador)
+    AvisarResultado(ganador)
+  fin
+
+variables
+  Rf: Fiscalizador
+  J1: Jugador
+  J2: Jugador
+
+comenzar
+  AsignarArea(Rf,areaF)
+  AsignarArea(J1,inicio1)
+  AsignarArea(J2,inicio2)
+  AsignarArea(J1,areaJuego)
+  AsignarArea(J2,areaJuego)
+  AsignarArea(J1,deposito)
+  AsignarArea(J2,deposito)
+  Iniciar(Rf,23,23)
+  Iniciar(J1,21,21)
+  Iniciar(J2,22,22)
+fin

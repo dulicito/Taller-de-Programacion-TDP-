@@ -1,0 +1,163 @@
+programa apellido_nombre
+{ ENUNCIADO - Final 04/12/2024 - Modulo Concurrente
+
+  Dos equipos de dos robots cada uno deben juntar todas las flores de un
+  area asignada y depositarlas en la esquina (20,20). Cada equipo esta
+  conformado por un robot "vertical" y un robot "horizontal". El
+  "vertical" recolecta las flores de su avenida asignada, y deposita todo
+  lo recolectado en la ultima esquina del recorrido perteneciente al robot
+  "horizontal". Este ultimo debe recorrer su calle asignada recolectando
+  tanto las flores que ya habia en la propia calle como las depositadas
+  por su companiero. El robot "horizontal" es el encargado de depositar
+  (de a una) todas las flores recolectadas en (20,20).
+
+  [Figura: el vertical azul baja por la avenida 19 y el verde por la 21,
+  desde la calle 28 hasta la 21. El horizontal azul va por la calle 20 de
+  la avenida 10 a la 19, y el verde de la avenida 30 a la 21. El deposito
+  esta en (20,20).]
+
+  Los robots del equipo azul comienzan en (9,20) y (19,29). Los robots del
+  equipo verde comienzan en (31,20) y (21,29).
+
+  Los robots "verticales" recorren su avenida asignada desde calle 28
+  hasta calle 21. El robot "horizontal" azul recorre su calle desde
+  avenida 10 a 19, mientras que el "horizontal" verde lo hace desde
+  avenida 30 a 21.
+  
+  Los robots deben asegurarse de recolectar todas las flores de su area.
+  Se debe maximizar la concurrencia. }
+
+{ RESOLUCION
+  MODELO: passing the baton por equipo (vertical -> horizontal) +
+  deposito compartido de a una (bloquear por flor) + maxima concurrencia.
+
+  ESQUINAS CLAVE:
+  - Ultima esquina del horizontal azul: (19,20). Ultima del verde: (21,20).
+    Ahi el vertical de su equipo deposita lo que junto -> la usan los 2
+    robots del equipo.
+  - Deposito (20,20): lo usan los 2 horizontales -> bloquear.
+
+  VERTICAL:
+  - Arranca en calle 29 mirando al norte: gira 2 veces (mira al sur), y
+    repite 8 veces mover + juntar (calles 28..21).
+  - Un mover mas: llega a la ultima esquina del horizontal (calle 20),
+    deposita todo lo juntado, SALE (vuelve a la calle 21) y recien ahi
+    avisa a su horizontal (V). Salir antes de avisar evita que los dos
+    esten en la misma esquina.
+
+  HORIZONTAL (MAXIMA CONCURRENCIA):
+  - NO espera al vertical para arrancar: recorre su calle al mismo tiempo
+    que el vertical recorre su avenida (azul: av 10..18 hacia el este;
+    verde: av 30..22 hacia el oeste).
+  - Solo antes de entrar a su ultima esquina espera el aviso del vertical
+    (asi esa esquina ya tiene las flores del companiero). Despues entra y
+    junta todo (las que habia + las del vertical).
+  - Esa esquina se sincroniza con el mensaje (el vertical sale antes de
+    avisar): NO hace falta bloquearla.
+  - Deposita DE A UNA en (20,20): por cada flor bloquear, ir, depositar,
+    volver a su ultima esquina, liberar. Asi los dos horizontales se
+    intercalan en el deposito.
+
+  COMPANIERO: no hay coordinador que reparta ids, asi que cada robot sabe
+  de que equipo es por su esquina de inicio (PosAv): vertical en av 19 ->
+  azul (avisa a HA), si no -> verde (avisa a HV). Horizontal en av 9 ->
+  azul (gira al este), si no -> verde (gira al oeste). El horizontal
+  recibe con * porque solo su vertical le manda mensajes.
+
+  AREAS (disjuntas, cubren todo lo que pisa cada robot):
+  - Calle de cada horizontal (con su inicio, sin la ultima esquina) ->
+    AreaP. Avenida de cada vertical (calles 21..29) -> AreaP.
+  - Ultima esquina de cada horizontal (vertical + horizontal del equipo)
+    -> AreaPC.
+  - Deposito (20,20): los 2 horizontales -> AreaPC. }
+
+procesos
+  proceso JuntarFlores(ES cant:numero)
+  comenzar
+    mientras (HayFlorEnLaEsquina)
+      tomarFlor
+      cant:= cant+1
+  fin
+
+  proceso DepositarDeAUna(E cant:numero; E av:numero)
+  comenzar
+    repetir cant
+      BloquearEsquina(20,20)     {el otro horizontal tambien deposita}
+      Pos(20,20)
+      depositarFlor
+      Pos(av,20)                 {vuelvo a mi ultima esquina}
+      LiberarEsquina(20,20)      {liberar DESPUES de salir}
+  fin
+
+areas
+  calleAzul: AreaP(9,20,18,20)
+  cruceAzul: AreaPC(19,20,19,20)
+  avAzul: AreaP(19,21,19,29)
+  deposito: AreaPC(20,20,20,20)
+  cruceVerde: AreaPC(21,20,21,20)
+  avVerde: AreaP(21,21,21,29)
+  calleVerde: AreaP(22,20,31,20)
+
+robots
+  robot Vertical
+  variables
+    cant:numero
+  comenzar
+    cant:= 0
+    repetir 2                    {miro al sur}
+      derecha
+    repetir 8                    {calles 28..21}
+      mover
+      JuntarFlores(cant)
+    mover                        {ultima esquina del horizontal (calle 20)}
+    repetir cant
+      depositarFlor
+    Pos(PosAv,21)                {salgo ANTES de avisar}
+    si (PosAv = 19)
+      EnviarMensaje(V,HA)        {equipo azul}
+    sino
+      EnviarMensaje(V,HV)        {equipo verde}
+  fin
+
+  robot Horizontal
+  variables
+    cant:numero
+    ok:boolean
+  comenzar
+    cant:= 0
+    si (PosAv = 9)
+      derecha                    {azul: hacia el este}
+    sino
+      repetir 3                  {verde: hacia el oeste}
+        derecha
+    repetir 9                    {todas mis esquinas menos la ultima}
+      mover
+      JuntarFlores(cant)
+    RecibirMensaje(ok,*)         {espero que mi vertical haya depositado}
+    mover                        {ultima esquina}
+    JuntarFlores(cant)           {las que habia + las del vertical}
+    DepositarDeAUna(cant,PosAv)
+  fin
+
+variables
+  HA: Horizontal
+  VA: Vertical
+  HV: Horizontal
+  VV: Vertical
+
+comenzar
+  AsignarArea(HA,calleAzul)
+  AsignarArea(HA,cruceAzul)
+  AsignarArea(VA,cruceAzul)
+  AsignarArea(VA,avAzul)
+  AsignarArea(HV,calleVerde)
+  AsignarArea(HV,cruceVerde)
+  AsignarArea(VV,cruceVerde)
+  AsignarArea(VV,avVerde)
+  AsignarArea(HA,deposito)
+  AsignarArea(HV,deposito)
+  Iniciar(HA,9,20)
+  Iniciar(VA,19,29)
+  Iniciar(HV,31,20)
+  Iniciar(VV,21,29)
+fin

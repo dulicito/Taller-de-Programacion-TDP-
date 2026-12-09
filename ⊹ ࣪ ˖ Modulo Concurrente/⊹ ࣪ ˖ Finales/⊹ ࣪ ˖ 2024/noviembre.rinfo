@@ -1,0 +1,208 @@
+programa apellido
+{ ENUNCIADO - Final 06/11/2024 - Modulo Concurrente
+
+  IMPORTANTE: Utilice su apellido como nombre del programa. Guarde el
+  archivo en el escritorio.
+
+  Un robot florero y un robot papelero participan de un juego. Existe una
+  fuente en la esquina (18,13) que tiene las flores y papeles suficientes
+  para el juego. Tambien existen las dos areas del juego: el cuadrado A
+  limitado por las esquinas (11,11) y (15,15), y el cuadrado B limitado
+  por las esquinas (21,11) y (25,15). El juego consiste en dos etapas.
+
+  En la primera etapa el robot florero ira juntando, una por una, cinco
+  flores de la fuente y las ira depositando en esquinas al azar en el
+  area A; el robot papelero hara lo mismo, pero juntando, uno a uno, cinco
+  papeles que depositara en esquinas al azar del area B.
+
+  En la segunda etapa, el robot florero debera encontrar solo un papel en
+  el area B, mientras que el robot papelero debera encontrar solo una flor
+  en el area A. Para esto, los robots visitan esquinas al azar hasta
+  encontrar el objeto buscado. Cuando el robot encuentra lo buscado, lo
+  toma y lo deposita en la fuente. El primer robot que logra esta ultima
+  tarea se convierte en el ganador del juego.
+
+  Un robot fiscal se encargara de que en la segunda etapa ambos robots
+  comiencen simultaneamente. Ademas debera informar quien es el ganador
+  del juego.
+
+  NOTA: los robots florero y papelero empiezan en las esquinas (2,2) y
+  (3,3). El robot fiscal se ubica en (1,1). }
+
+{ RESOLUCION
+  MODELO: dos etapas + fuente compartida (bloquear) + barrera con
+  coordinador (comienzan simultaneamente) + el primero en terminar.
+
+  IDS: florero = 1, papelero = 2. Un solo tipo de robot (Jugador): con el
+  id sabe que objeto toma/deposita y en que area trabaja:
+  - florero: etapa 1 deposita flores en A (av 11..15), etapa 2 busca un
+    papel en B (av 21..25).
+  - papelero: etapa 1 deposita papeles en B (av 21..25), etapa 2 busca
+    una flor en A (av 11..15).
+  Las calles de A y B son las mismas (11..15).
+
+  ETAPA 1:
+  - La fuente (18,13) la usan los dos -> bloquear, ir, tomar UN objeto,
+    irme a la esquina al azar, liberar, depositar. Se repite 5 veces (de
+    a uno, como pide el enunciado).
+  - En la etapa 1 el area A solo la usa el florero y el area B solo el
+    papelero -> no hace falta bloquear las esquinas al azar.
+  - Al terminar, cada robot le avisa al fiscal (manda su id).
+
+  BARRERA: el fiscal espera los 2 avisos y recien ahi manda V a los dos:
+  la etapa 2 empieza simultaneamente.
+
+  ETAPA 2:
+  - Cada uno visita esquinas al azar del area contraria hasta encontrar el
+    objeto: mientras ~(encontrado). Toma SOLO uno.
+
+  - En la etapa 2 el area A solo la usa el papelero y el area B solo el
+    florero (el otro ya termino ahi) -> no hace falta bloquear.
+    
+  - Lo lleva a la fuente: bloquear, ir, depositar, volver a mi esquina de
+    inicio, AVISAR AL FISCAL y recien despues liberar. Avisar ANTES de
+    liberar asegura que el primero que deposito es el primero que avisa
+    (el otro no puede entrar a la fuente hasta que libere).
+
+  FISCAL: el primer id que recibe es el ganador -> Informar. Despues
+  recibe el aviso del otro para que no quede ningun mensaje sin leer.
+
+  SUPUESTO: la fuente siempre tiene objetos ("suficientes"), por eso se
+  toma sin preguntar.
+
+  AREAS: fuente, A y B las usan florero y papelero, no el fiscal ->
+  AreaPC. Esquinas de inicio -> AreaP. }
+
+procesos
+  {-------------------- PROCESOS DEL JUGADOR --------------------}
+  proceso Sembrar(E id:numero; E avMin:numero; E avMax:numero)
+  variables
+    a,c:numero
+  comenzar
+    repetir 5
+      BloquearEsquina(18,13)     {la fuente es compartida}
+      Pos(18,13)
+      si (id = 1)
+        tomarFlor
+      sino
+        tomarPapel
+      Random(a,avMin,avMax)
+      Random(c,11,15)
+      Pos(a,c)
+      LiberarEsquina(18,13)      {liberar DESPUES de salir}
+      si (id = 1)
+        depositarFlor
+      sino
+        depositarPapel
+  fin
+
+  proceso Buscar(E id:numero; E avMin:numero; E avMax:numero)
+  variables
+    a,c:numero
+    encontrado:boolean
+  comenzar
+    encontrado:= F
+    mientras ~(encontrado)
+      Random(a,avMin,avMax)
+      Random(c,11,15)
+      Pos(a,c)
+      si (id = 1)                {florero busca un papel}
+        si (HayPapelEnLaEsquina)
+          tomarPapel
+          encontrado:= V
+      sino                       {papelero busca una flor}
+        si (HayFlorEnLaEsquina)
+          tomarFlor
+          encontrado:= V
+  fin
+
+  proceso Entregar(E id:numero; E avIni:numero; E caIni:numero)
+  comenzar
+    BloquearEsquina(18,13)
+    Pos(18,13)
+    si (id = 1)
+      depositarPapel
+    sino
+      depositarFlor
+    Pos(avIni,caIni)
+    EnviarMensaje(id,Rf)         {aviso ANTES de liberar: el primero gana}
+    LiberarEsquina(18,13)
+  fin
+
+  {-------------------- PROCESOS DEL FISCAL --------------------}
+  proceso EnviarIds
+  comenzar
+    EnviarMensaje(1,R1)
+    EnviarMensaje(2,R2)
+  fin
+
+  proceso Barrera
+  variables
+    id:numero
+  comenzar
+    repetir 2                    {espero que los dos terminen la etapa 1}
+      RecibirMensaje(id,*)
+    EnviarMensaje(V,R1)          {largan la etapa 2 a la vez}
+    EnviarMensaje(V,R2)
+  fin
+
+areas
+  fuente: AreaPC(18,13,18,13)
+  areaA: AreaPC(11,11,15,15)
+  areaB: AreaPC(21,11,25,15)
+  inicio1: AreaP(2,2,2,2)
+  inicio2: AreaP(3,3,3,3)
+  areaF: AreaP(1,1,1,1)
+
+robots
+  robot Jugador
+  variables
+    id,avIni,caIni,avSem,avBus:numero
+    ok:boolean
+  comenzar
+    avIni:= PosAv
+    caIni:= PosCa
+    RecibirMensaje(id,Rf)
+    si (id = 1)
+      avSem:= 11                 {florero: siembra en A, busca en B}
+      avBus:= 21
+    sino
+      avSem:= 21                 {papelero: siembra en B, busca en A}
+      avBus:= 11
+    Sembrar(id,avSem,avSem+4)
+    EnviarMensaje(id,Rf)         {termine la etapa 1}
+    RecibirMensaje(ok,Rf)        {espero la largada de la etapa 2}
+    Buscar(id,avBus,avBus+4)
+    Entregar(id,avIni,caIni)
+  fin
+
+  robot Fiscal
+  variables
+    ganador,id:numero
+  comenzar
+    EnviarIds
+    Barrera
+    RecibirMensaje(ganador,*)    {el primero que llega es el ganador}
+    Informar(ganador)
+    RecibirMensaje(id,*)         {aviso del otro robot}
+  fin
+
+variables
+  Rf: Fiscal
+  R1: Jugador
+  R2: Jugador
+
+comenzar
+  AsignarArea(Rf,areaF)
+  AsignarArea(R1,inicio1)
+  AsignarArea(R2,inicio2)
+  AsignarArea(R1,fuente)
+  AsignarArea(R2,fuente)
+  AsignarArea(R1,areaA)
+  AsignarArea(R2,areaA)
+  AsignarArea(R1,areaB)
+  AsignarArea(R2,areaB)
+  Iniciar(Rf,1,1)
+  Iniciar(R1,2,2)
+  Iniciar(R2,3,3)
+fin

@@ -1,0 +1,164 @@
+programa apellido_nombre
+{ ENUNCIADO - Final 04/06/2024 - Modulo Concurrente
+
+  Cuatro robots deben jugar a un juego de esconder objetos (flores y
+  papeles) y encontrarlos. Hay dos equipos (Equipo FLOR y Equipo PAPEL).
+  En cada equipo hay un robot "escondedor" y un robot "buscador". El robot
+  "escondedor" debe depositar dos objetos (el escondedor del equipo FLOR
+  deja dos flores, el escondedor del equipo PAPEL deja dos papeles) en dos
+  esquinas al azar (no importa si por azar sale la misma esquina) dentro
+  del area (1,1,5,5) (inicialmente vacia).
+
+  Los buscadores deben comenzar con la busqueda de los objetos del equipo
+  contrario una vez que han sido depositados (el buscador del equipo PAPEL
+  debe buscar las flores, el buscador del equipo FLOR debe buscar los
+  papeles) hasta que uno de ellos encuentre lo buscado. Para ello, cada
+  buscador elige una esquina al azar (distinta para cada uno) y se dirige
+  a ella para ver si encuentra el objeto buscado (si lo encuentra lo
+  toma), luego vuelve a su esquina de inicio. El juego continua de la
+  misma manera hasta que uno de los dos robots buscadores encuentre los
+  dos objetos que le corresponde encontrar.
+
+  Para coordinarse y conocer sobre la terminacion del juego, contaran con
+  la ayuda de un fiscalizador, quien ademas informara el equipo ganador.
+
+  El fiscalizador comienza en (6,5). Los robots del Equipo FLOR comienzan
+  en (6,1) y (6,2). Los robots del Equipo PAPEL comienzan en (6,3) y
+  (6,4). }
+
+{ RESOLUCION
+  MODELO: equipos + barrera (buscar recien cuando los 2 escondedores
+  terminaron) + rondas coordinadas por el fiscalizador (V = otra ronda,
+  F = fin del juego) + esquinas al azar distintas.
+
+  IDS: equipo FLOR = 1, equipo PAPEL = 2. El fiscalizador manda el id a
+  cada escondedor y a cada buscador.
+
+  ETAPA 1 - ESCONDER:
+  - Cada escondedor sortea 2 esquinas en (1..5,1..5) y deja un objeto en
+    cada una. Los dos escondedores trabajan a la vez y les puede tocar la
+    misma esquina -> bloquear, ir, depositar, volver, liberar.
+  - Al terminar, cada escondedor le avisa al fiscalizador (manda su id).
+
+  BARRERA: el fiscalizador espera los 2 avisos y recien ahi manda el
+  primer V a los buscadores. Asi la busqueda empieza "una vez que han
+  sido depositados".
+
+  ETAPA 2 - BUSCAR (por rondas):
+  - En cada ronda el fiscalizador manda V a los dos buscadores y despues
+    una esquina distinta a cada uno: sortea la del buscador 2 de nuevo
+    MIENTRAS sea igual a la del 1, o sea mientras (a1 = a2) & (c1 = c2).
+    Es la misma esquina solo si coinciden avenida Y calle.
+
+  - Cada buscador va a su esquina, toma TODO lo que busca que haya ahi (si
+    el escondedor puso los dos objetos en la misma esquina, los encuentra
+    juntos), vuelve a su esquina de inicio e informa id + encontrados.
+
+  - El fiscalizador espera los 2 informes de la ronda. Si alguno llego a 2,
+    termina; si no, otra ronda.
+
+  - Las esquinas de una ronda son distintas y la ronda siguiente empieza
+    recien cuando los dos volvieron -> nunca hay dos buscadores en la
+    misma esquina: NO hace falta bloquear en la etapa 2.
+
+  - Al terminar: F a los dos buscadores (asi salen del mientras) e
+    Informar del equipo ganador.
+
+  SUPUESTOS (el enunciado no lo aclara):
+  - Cada escondedor empieza con sus 2 objetos en la bolsa.
+
+  - En cada equipo el escondedor es el de calle mas baja: FLOR escondedor
+    (6,1), buscador (6,2); PAPEL escondedor (6,3), buscador (6,4).
+
+  - "Cada buscador elige una esquina distinta": como el fiscalizador es
+    quien coordina, es el que sortea las esquinas y garantiza que sean
+    distintas.
+    
+  - Si los dos llegan a 2 en la misma ronda (empate), se toma como
+    ganador al equipo FLOR (1).
+
+  AREAS: (1,1)..(5,5) la usan los 4 jugadores pero no el fiscalizador ->
+  AreaPC. Cada esquina de inicio -> AreaP. }
+
+procesos
+  {-------------------- PROCESOS DEL ESCONDEDOR --------------------}
+  proceso Esconder(E id:numero; E avIni:numero; E caIni:numero)
+  variables
+    a,c:numero
+  comenzar
+    Random(a,1,5)
+    Random(c,1,5)
+    BloquearEsquina(a,c)         {el otro escondedor puede sortear la misma}
+    Pos(a,c)
+    si (id = 1)
+      depositarFlor
+    sino
+      depositarPapel
+    Pos(avIni,caIni)
+    LiberarEsquina(a,c)          {liberar DESPUES de salir}
+  fin
+
+  {-------------------- PROCESOS DEL BUSCADOR --------------------}
+  proceso Buscar(E id:numero; E avIni:numero; E caIni:numero; ES enc:numero)
+  variables
+    a,c:numero
+  comenzar
+    RecibirMensaje(a,Rf)         {esquina de esta ronda}
+    RecibirMensaje(c,Rf)
+    Pos(a,c)
+    si (id = 1)                  {FLOR busca papeles}
+      mientras (HayPapelEnLaEsquina)
+        tomarPapel
+        enc:= enc+1
+    sino                         {PAPEL busca flores}
+      mientras (HayFlorEnLaEsquina)
+        tomarFlor
+        enc:= enc+1
+    Pos(avIni,caIni)
+    EnviarMensaje(id,Rf)         {informo: id + encontrados}
+    EnviarMensaje(enc,Rf)
+  fin
+
+  {-------------------- PROCESOS DEL FISCALIZADOR --------------------}
+  proceso EnviarIds
+  comenzar
+    EnviarMensaje(1,EF)
+    EnviarMensaje(2,EP)
+    EnviarMensaje(1,BF)
+    EnviarMensaje(2,BP)
+  fin
+
+  proceso EsperarEscondedores
+  variables
+    id:numero
+  comenzar
+    repetir 2
+      RecibirMensaje(id,*)
+  fin
+
+  proceso EnviarEsquinas
+  variables
+    a1,c1,a2,c2:numero
+  comenzar
+    Random(a1,1,5)
+    Random(c1,1,5)
+    Random(a2,1,5)
+    Random(c2,1,5)
+    mientras ((a1 = a2) & (c1 = c2))   {misma esquina -> sorteo otra}
+      Random(a2,1,5)
+      Random(c2,1,5)
+    EnviarMensaje(a1,BF)
+    EnviarMensaje(c1,BF)
+    EnviarMensaje(a2,BP)
+    EnviarMensaje(c2,BP)
+  fin
+
+  proceso RecibirInformes(ES enc1:numero; ES enc2:numero)
+  variables
+    id:numero
+  comenzar
+    repetir 2                    {un informe por buscador}
+      RecibirMensaje(id,*)
+      si (id = 1)
+        RecibirMensaje(enc1,BF)
+      sino

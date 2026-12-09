@@ -1,0 +1,206 @@
+programa apellido_nombre
+{ ENUNCIADO - Final 04/07/2022 - Practico, tercera fecha
+  Tres robots deben jugar un torneo el cual consiste en tres etapas:
+  1) recolectar flores; 2) recolectar papeles; 3) depositar todos los
+  objetos recolectados en las etapas anteriores.
+
+  Los robots comienzan en (5,4), (6,4) y (7,4). El area de juego para las
+  etapas 1 y 2 es el area (5,5,7,7). El area de juego para la etapa 3 es
+  la esquina (10,10).
+
+  Para la etapa 1, cada uno de los robots debe recorrer de manera completa
+  una avenida del area de juego recolectando todas las flores a su paso.
+  Para la etapa 2, cada uno de los robots debe recorrer de manera completa
+  una calle del area de juego recolectando todos los papeles a su paso.
+
+  Cada robot debe recorrer una avenida y una calle diferente al resto de
+  los robots.
+
+  Para la etapa 3, los objetos deben ser depositados de a uno.
+
+  En cada etapa, los robots deben comenzar al mismo tiempo. Un robot
+  fiscalizador ubicado en (1,1) informara el robot ganador de cada
+  etapa. }
+
+{ RESOLUCION
+  MODELO: BARRERA CON COORDINADOR (el fiscalizador) antes de cada etapa +
+  el primero en terminar cada etapa + deposito DE A UNO.
+
+  - ASIGNACION (avenida y calle distintas para cada robot):
+      robot 1: avenida 5 y calle 5
+      robot 2: avenida 6 y calle 6
+      robot 3: avenida 7 y calle 7
+    La avenida es la de su esquina de inicio; la calle es 4 + id.
+
+  - Etapa 1: sube por su avenida, calles 5 a 7, juntando flores.
+    Etapa 2: recorre su calle, avenidas 5 a 7, juntando papeles.
+    Dentro de una misma etapa los recorridos no se cruzan (avenidas
+    distintas, o calles distintas) -> no se bloquea nada en el area.
+
+  - Al terminar una etapa el robot vuelve a su esquina de inicio (fuera del
+    area de juego). Asi, al largar la etapa 2, nadie esta parado en la
+    esquina donde empieza otro robot.
+
+  - SUPUESTO: "robot ganador de cada etapa" = el que la termina primero
+    (es lo unico que tiene sentido para la etapa 3, depositar).
+
+  - BARRERA + GANADOR con los mismos mensajes: al terminar cada etapa, el
+    robot le manda su id al fiscalizador. El fiscalizador recibe los 3 ids:
+    el PRIMERO es el ganador de la etapa; cuando tiene los 3, informa y
+    larga la etapa siguiente mandando V a los tres (comienzan al mismo
+    tiempo). La largada de la etapa 1 es el propio envio de los ids.
+
+  - Etapa 3: los 3 depositan en (10,10) a la vez -> bloqueo por objeto.
+  
+  - AREAS: esquinas de inicio -> AreaP. Area de juego (5,5,7,7): la usan
+    los 3 robots, no el fiscalizador -> AreaPC. (10,10): los 3 robots, no
+    el fiscalizador -> AreaPC. Fiscalizador -> AreaP. }
+
+procesos
+  {-------------------- PROCESOS DE LOS ROBOTS --------------------}
+  proceso JuntarFlores(ES f:numero)
+  comenzar
+    mientras (HayFlorEnLaEsquina)
+      tomarFlor
+      f:= f+1
+  fin
+
+  proceso JuntarPapeles(ES p:numero)
+  comenzar
+    mientras (HayPapelEnLaEsquina)
+      tomarPapel
+      p:= p+1
+  fin
+
+  proceso Etapa1(E av:numero; ES f:numero)
+  { sube por su avenida: calles 5, 6 y 7 }
+  comenzar
+    Pos(av,5)
+    repetir 2
+      JuntarFlores(f)
+      mover
+    JuntarFlores(f)              {calle 7}
+    Pos(av,4)                    {vuelvo a mi esquina}
+  fin
+
+  proceso Etapa2(E id:numero; E av:numero; ES p:numero)
+  { recorre su calle (4 + id): avenidas 5, 6 y 7 }
+  comenzar
+    Pos(5,4+id)
+    derecha                      {mira al este}
+    repetir 2
+      JuntarPapeles(p)
+      mover
+    JuntarPapeles(p)             {avenida 7}
+    repetir 3                    {vuelve a mirar al norte}
+      derecha
+    Pos(av,4)                    {vuelvo a mi esquina}
+  fin
+
+  proceso Etapa3(E av:numero; E f:numero; E p:numero)
+  { deposita de a uno en (10,10) }
+  comenzar
+    repetir f
+      BloquearEsquina(10,10)     {bloquear ANTES de ir}
+      Pos(10,10)
+      depositarFlor
+      Pos(av,4)
+      LiberarEsquina(10,10)      {liberar DESPUES de salir}
+    repetir p
+      BloquearEsquina(10,10)
+      Pos(10,10)
+      depositarPapel
+      Pos(av,4)
+      LiberarEsquina(10,10)
+  fin
+
+  {-------------------- PROCESOS DEL FISCALIZADOR --------------------}
+  proceso EnviarIds
+  comenzar
+    EnviarMensaje(1,R1)
+    EnviarMensaje(2,R2)
+    EnviarMensaje(3,R3)
+  fin
+
+  proceso Largada
+  comenzar
+    EnviarMensaje(V,R1)
+    EnviarMensaje(V,R2)
+    EnviarMensaje(V,R3)
+  fin
+
+  proceso FinDeEtapa(ES ganador:numero)
+  { espera que terminen los 3; el primero que avisa es el ganador }
+  variables
+    id:numero
+  comenzar
+    RecibirMensaje(ganador,*)
+    repetir 2
+      RecibirMensaje(id,*)
+  fin
+
+areas
+  inicio1: AreaP(5,4,5,4)
+  inicio2: AreaP(6,4,6,4)
+  inicio3: AreaP(7,4,7,4)
+  juego: AreaPC(5,5,7,7)
+  deposito: AreaPC(10,10,10,10)
+  areaF: AreaP(1,1,1,1)
+
+robots
+  robot Jugador
+  variables
+    id,av,f,p:numero
+    ok:boolean
+  comenzar
+    av:= PosAv
+    f:= 0
+    p:= 0
+    RecibirMensaje(id,Rf)        {id = largada de la etapa 1}
+    Etapa1(av,f)
+    EnviarMensaje(id,Rf)         {termine la etapa 1}
+    RecibirMensaje(ok,Rf)        {largada de la etapa 2}
+    Etapa2(id,av,p)
+    EnviarMensaje(id,Rf)         {termine la etapa 2}
+    RecibirMensaje(ok,Rf)        {largada de la etapa 3}
+    Etapa3(av,f,p)
+    EnviarMensaje(id,Rf)         {termine la etapa 3}
+  fin
+
+  robot Fiscalizador
+  variables
+    ganador:numero
+  comenzar
+    EnviarIds                    {largada de la etapa 1}
+    FinDeEtapa(ganador)
+    Informar(ganador)            {ganador de la etapa 1}
+    Largada                      {etapa 2: comienzan al mismo tiempo}
+    FinDeEtapa(ganador)
+    Informar(ganador)            {ganador de la etapa 2}
+    Largada                      {etapa 3}
+    FinDeEtapa(ganador)
+    Informar(ganador)            {ganador de la etapa 3}
+  fin
+
+variables
+  Rf: Fiscalizador
+  R1: Jugador
+  R2: Jugador
+  R3: Jugador
+
+comenzar
+  AsignarArea(Rf,areaF)
+  AsignarArea(R1,inicio1)
+  AsignarArea(R2,inicio2)
+  AsignarArea(R3,inicio3)
+  AsignarArea(R1,juego)
+  AsignarArea(R2,juego)
+  AsignarArea(R3,juego)
+  AsignarArea(R1,deposito)
+  AsignarArea(R2,deposito)
+  AsignarArea(R3,deposito)
+  Iniciar(Rf,1,1)
+  Iniciar(R1,5,4)
+  Iniciar(R2,6,4)
+  Iniciar(R3,7,4)
+fin
