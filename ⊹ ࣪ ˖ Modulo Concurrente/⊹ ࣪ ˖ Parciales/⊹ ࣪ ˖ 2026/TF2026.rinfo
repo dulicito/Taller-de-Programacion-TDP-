@@ -1,0 +1,194 @@
+{aclaracion: enuncido que me toco rendir, lo escribi como recuerdo
+el enunciado}
+
+programa apellido_nombre
+{ ENUNCIADO - Parcial 17/11/2026 (RECONSTRUIDO DE MEMORIA, no es el texto
+  oficial)
+
+  Hay 3 robots y un coordinador. El coordinador asigna los ids. Etapa 1:
+  cada robot recorre 10 esquinas de su avenida tomando flores. Al terminar
+  la etapa 1 cada robot avisa al coordinador, y el coordinador les manda un
+  ok para que los tres comiencen la etapa 2 al mismo tiempo.
+
+  Etapa 2: cada robot sigue por su avenida dejando una sola flor en cada
+  esquina. Deja de recorrer cuando llego a 15 esquinas o cuando se quedo
+  sin flores.
+
+  Al terminar la etapa 2, cada robot manda su id al coordinador. El
+  coordinador informa el id del primero que termino. Los demas deben ir a
+  una esquina indicada y dejar de a una las flores que les quedaron.
+
+  [Las esquinas de inicio y del deposito no se recuerdan: se eligieron
+  robots en (1,1), (3,1) y (5,1), coordinador en (20,1) y deposito en
+  (10,10).] }
+
+{ RESOLUCION
+  MODELO: BARRERA CON COORDINADOR entre las etapas + el primero en terminar
+  (V al ganador, F a los demas) + deposito DE A UNO.
+
+  - ETAPA 1: 10 esquinas de la avenida (calles 1 a 10) juntando flores.
+
+  - BARRERA: cada robot avisa al coordinador que termino la etapa 1 y
+    espera su ok. El coordinador espera los 3 avisos y recien ahi manda el
+    ok a los 3: comienzan la etapa 2 al mismo tiempo.
+
+  - ETAPA 2: sigue por la avenida (calles 11 a 25) dejando UNA flor por
+    esquina. CONDICION: el enunciado dice cuando PARAR ("15 esquinas O sin
+    flores"); el mientras dice cuando SEGUIR, al reves:
+        mientras (esq < 15) & HayFlorEnLaBolsa
+    El "o" de parar se convierte en "y" para seguir.
+
+  - Al terminar la etapa 2, cada robot manda su id. El PRIMER id que
+    recibe el coordinador es el ganador. Los mensajes no se mezclan: nadie
+    puede mandar su id antes de pasar la barrera, y la barrera se abre
+    recien cuando el coordinador ya leyo los 3 avisos de la etapa 1.
+
+  - El coordinador le manda V al primero y F a los otros dos (todos
+    reciben respuesta y terminan). Los que reciben F van a (10,10) y
+    depositan de a una lo que les quedo: pueden ir dos a la vez ->
+    bloqueo por cada flor.
+    
+  - AREAS: cada avenida (calles 1 a 25) -> AreaP. (10,10) la usan los 3
+    robots (no el coordinador) -> AreaPC. }
+
+procesos
+  {-------------------- PROCESOS DE LOS ROBOTS --------------------}
+  proceso JuntarFlores
+  comenzar
+    mientras (HayFlorEnLaEsquina)
+      tomarFlor
+  fin
+
+  proceso Etapa1
+  comenzar
+    repetir 9
+      JuntarFlores
+      mover
+    JuntarFlores                 {esquina 10}
+  fin
+
+  proceso Etapa2
+  { calles 11 a 25: una flor por esquina mientras tenga flores }
+  variables
+    esq:numero
+  comenzar
+    esq:= 0
+    mientras ((esq < 15) & HayFlorEnLaBolsa)
+      mover
+      depositarFlor
+      esq:= esq+1
+  fin
+
+  proceso DepositarResto
+  variables
+    av,ca:numero
+  comenzar
+    av:= PosAv
+    ca:= PosCa
+    mientras (HayFlorEnLaBolsa)
+      BloquearEsquina(10,10)     {bloquear ANTES de ir}
+      Pos(10,10)
+      depositarFlor
+      Pos(av,ca)
+      LiberarEsquina(10,10)      {liberar DESPUES de salir}
+  fin
+
+  {-------------------- PROCESOS DEL COORDINADOR --------------------}
+  proceso EnviarIds
+  comenzar
+    EnviarMensaje(1,R1)
+    EnviarMensaje(2,R2)
+    EnviarMensaje(3,R3)
+  fin
+
+  proceso Barrera
+  variables
+    ok:boolean
+  comenzar
+    repetir 3
+      RecibirMensaje(ok,*)       {espero que los 3 terminen la etapa 1}
+    EnviarMensaje(V,R1)          {comienzan todos al mismo tiempo}
+    EnviarMensaje(V,R2)
+    EnviarMensaje(V,R3)
+  fin
+
+  proceso RecibirFinales(ES idPri:numero)
+  variables
+    id:numero
+  comenzar
+    RecibirMensaje(idPri,*)      {el primero que termino la etapa 2}
+    repetir 2
+      RecibirMensaje(id,*)       {los otros dos}
+  fin
+
+  proceso AvisarResultado(E idPri:numero)
+  comenzar
+    si (idPri = 1)
+      EnviarMensaje(V,R1)
+      EnviarMensaje(F,R2)
+      EnviarMensaje(F,R3)
+    sino
+      si (idPri = 2)
+        EnviarMensaje(V,R2)
+        EnviarMensaje(F,R1)
+        EnviarMensaje(F,R3)
+      sino
+        EnviarMensaje(V,R3)
+        EnviarMensaje(F,R1)
+        EnviarMensaje(F,R2)
+  fin
+
+areas
+  area1: AreaP(1,1,1,25)
+  area2: AreaP(3,1,3,25)
+  area3: AreaP(5,1,5,25)
+  areaC: AreaP(20,1,20,1)
+  deposito: AreaPC(10,10,10,10)
+
+robots
+  robot Recolector
+  variables
+    id:numero
+    ok:boolean
+  comenzar
+    RecibirMensaje(id,Rc)
+    Etapa1
+    EnviarMensaje(V,Rc)          {termine la etapa 1}
+    RecibirMensaje(ok,Rc)        {barrera: espero el ok}
+    Etapa2
+    EnviarMensaje(id,Rc)         {termine la etapa 2}
+    RecibirMensaje(ok,Rc)        {V = gane, F = perdi}
+    si ~(ok)
+      DepositarResto
+  fin
+
+  robot Coordinador
+  variables
+    idPri:numero
+  comenzar
+    EnviarIds
+    Barrera
+    RecibirFinales(idPri)
+    Informar(idPri)
+    AvisarResultado(idPri)
+  fin
+
+variables
+  Rc: Coordinador
+  R1: Recolector
+  R2: Recolector
+  R3: Recolector
+
+comenzar
+  AsignarArea(Rc,areaC)
+  AsignarArea(R1,area1)
+  AsignarArea(R2,area2)
+  AsignarArea(R3,area3)
+  AsignarArea(R1,deposito)
+  AsignarArea(R2,deposito)
+  AsignarArea(R3,deposito)
+  Iniciar(Rc,20,1)
+  Iniciar(R1,1,1)
+  Iniciar(R2,3,1)
+  Iniciar(R3,5,1)
+fin

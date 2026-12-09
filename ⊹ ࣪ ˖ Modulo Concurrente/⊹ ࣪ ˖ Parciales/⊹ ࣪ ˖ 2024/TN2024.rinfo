@@ -1,0 +1,183 @@
+programa apellido_nombre
+{ ENUNCIADO - 2024 Turno N - Modulo Programacion Concurrente
+
+  IMPORTANTE: Utilice apellido_nombre como nombre del programa y como
+  nombre del archivo.
+
+  Tres robots papeleros deben realizar 3 escalones cada uno juntando todos
+  los papeles a su paso. El tamanio (alto y ancho) de los escalones que
+  realizara cada robot sera calculado al inicio por un robot fiscalizador
+  de manera aleatoria entre 1 y 4 de alto, y entre 1 y 3 de ancho. Una vez
+  finalizados los 3 escalones, cada papelero debera depositar de una sola
+  vez todos los papeles juntados en el deposito localizado en la esquina
+  (100,100). Cuando todos los robots finalizaron, el fiscalizador debera
+  indicar que robot junto mas papeles.
+
+  El fiscalizador inicia en la esquina (1,1), y los robots papeleros
+  inician en las esquinas (2,1), (32,1) y (62,1) respectivamente. }
+
+{ RESOLUCION
+  MODELO: master/slave (el fiscalizador reparte alto y ancho al inicio y
+  recibe el resultado) + memoria compartida en (100,100) + maximo.
+
+  - "al inicio": el fiscalizador sortea UN alto y UN ancho por robot, y
+    ese robot hace sus 3 escalones de ese tamanio.
+
+  - PEOR CASO: 3 escalones de 4 de alto y 3 de ancho -> 12 arriba y 9 a la
+    derecha. R1: (2,1)..(11,13)  R2: (32,1)..(41,13)  R3: (62,1)..(71,13).
+
+  - Esquinas: cada escalon junta en las esquinas a las que LLEGA (la final
+    de un escalon es la inicial del siguiente). La esquina inicial se
+    junta una vez, antes del primer escalon.
+
+  - "DE UNA SOLA VEZ": un solo bloqueo para dejar TODOS los papeles
+    (bloquear, ir, depositar todo, volver, liberar). No es de a uno.
+
+  - Al terminar, cada papelero manda id + cantidad. El fiscalizador
+    calcula el maximo (max arranca en -1). Empate: gana el primero que
+    aviso.
+    
+  - AREAS: (100,100) la usan los 3 papeleros y no el fiscalizador ->
+    AreaPC. }
+
+procesos
+  {-------------------- PROCESOS DE LOS PAPELEROS --------------------}
+  proceso Izquierda
+  comenzar
+    repetir 3
+      derecha
+  fin
+
+  proceso JuntarPapeles(ES p:numero)
+  comenzar
+    mientras (HayPapelEnLaEsquina)
+      tomarPapel
+      p:= p+1
+  fin
+
+  proceso Escalon(E alto:numero; E ancho:numero; ES p:numero)
+  { sube alto y avanza ancho, juntando en cada esquina a la que llega;
+    empieza y termina mirando al norte }
+  comenzar
+    repetir alto
+      mover
+      JuntarPapeles(p)
+    derecha
+    repetir ancho
+      mover
+      JuntarPapeles(p)
+    Izquierda
+  fin
+
+  proceso DepositarDeUnaVez(E p:numero)
+  variables
+    av,ca:numero
+  comenzar
+    av:= PosAv
+    ca:= PosCa
+    BloquearEsquina(100,100)     {un solo bloqueo para todo}
+    Pos(100,100)
+    repetir p
+      depositarPapel
+    Pos(av,ca)
+    LiberarEsquina(100,100)
+  fin
+
+  {-------------------- PROCESOS DEL FISCALIZADOR --------------------}
+  proceso EnviarIds
+  comenzar
+    EnviarMensaje(1,R1)
+    EnviarMensaje(2,R2)
+    EnviarMensaje(3,R3)
+  fin
+
+  proceso EnviarTamanios
+  variables
+    alto,ancho:numero
+  comenzar
+    Random(alto,1,4)
+    Random(ancho,1,3)
+    EnviarMensaje(alto,R1)
+    EnviarMensaje(ancho,R1)
+    Random(alto,1,4)
+    Random(ancho,1,3)
+    EnviarMensaje(alto,R2)
+    EnviarMensaje(ancho,R2)
+    Random(alto,1,4)
+    Random(ancho,1,3)
+    EnviarMensaje(alto,R3)
+    EnviarMensaje(ancho,R3)
+  fin
+
+  proceso CalcularMaximo(ES idMax:numero)
+  variables
+    id,cant,max:numero
+  comenzar
+    max:= -1
+    repetir 3
+      RecibirMensaje(id,*)
+      si (id = 1)
+        RecibirMensaje(cant,R1)
+      sino
+        si (id = 2)
+          RecibirMensaje(cant,R2)
+        sino
+          RecibirMensaje(cant,R3)
+      si (cant > max)
+        max:= cant
+        idMax:= id
+  fin
+
+areas
+  area1: AreaP(2,1,11,13)
+  area2: AreaP(32,1,41,13)
+  area3: AreaP(62,1,71,13)
+  areaF: AreaP(1,1,1,1)
+  deposito: AreaPC(100,100,100,100)
+
+robots
+  robot Papelero
+  variables
+    id,alto,ancho,p:numero
+  comenzar
+    p:= 0
+    RecibirMensaje(id,Rf)
+    RecibirMensaje(alto,Rf)      {tamanio de mis escalones}
+    RecibirMensaje(ancho,Rf)
+    JuntarPapeles(p)             {esquina inicial}
+    repetir 3
+      Escalon(alto,ancho,p)
+    DepositarDeUnaVez(p)
+    EnviarMensaje(id,Rf)         {termine: id + cantidad}
+    EnviarMensaje(p,Rf)
+  fin
+
+  robot Fiscalizador
+  variables
+    idMax:numero
+  comenzar
+    EnviarIds
+    EnviarTamanios
+    CalcularMaximo(idMax)        {espera a los tres}
+    Informar(idMax)
+  fin
+
+variables
+  Rf: Fiscalizador
+  R1: Papelero
+  R2: Papelero
+  R3: Papelero
+
+comenzar
+  AsignarArea(Rf,areaF)
+  AsignarArea(R1,area1)
+  AsignarArea(R2,area2)
+  AsignarArea(R3,area3)
+  AsignarArea(R1,deposito)
+  AsignarArea(R2,deposito)
+  AsignarArea(R3,deposito)
+  Iniciar(Rf,1,1)
+  Iniciar(R1,2,1)
+  Iniciar(R2,32,1)
+  Iniciar(R3,62,1)
+fin

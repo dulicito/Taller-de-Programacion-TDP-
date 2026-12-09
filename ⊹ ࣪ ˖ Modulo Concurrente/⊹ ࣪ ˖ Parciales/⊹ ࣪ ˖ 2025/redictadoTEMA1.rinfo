@@ -1,0 +1,172 @@
+programa apellido_nombre
+{ ENUNCIADO - Redictado 09/06/2025, Tema 1 - Modulo Concurrente
+  Dos equipos de dos robots cada uno juegan una competencia. En cada equipo
+  hay un robot recolector que junta objetos y un robot depositador que los
+  debe dejar en cada esquina de la calle asignada al equipo. El primer
+  equipo en llenar su calle con los objetos correspondientes gana el
+  juego. Un equipo jugara con flores y el otro con papeles y existen
+  suficientes objetos para jugar. La base del campo de juego se encuentra
+  vacia.
+
+  El robot recolector debe juntar un objeto de la fuente del equipo y
+  luego depositarlo en la base del campo de juego, luego el depositador
+  toma el objeto de la base y lo deposita en una esquina de la calle hasta
+  completar el recorrido. Un robot fiscalizador es el encargado de decir
+  que equipo gano el juego.
+
+  Datos de la figura: fuente de flores (10,12); recolector azul (11,12);
+  depositador azul (12,12); calle azul de (13,12) a (20,12). Fuente de
+  papeles (10,10); recolector de papel (11,10); depositador verde (12,10);
+  calle verde de (13,10) a (20,10). Base (12,11). Fiscal (20,11). }
+
+{ RESOLUCION
+  MODELO: PRODUCTOR/CONSUMIDOR por equipo (el recolector trae a la base y
+  avisa; el depositador espera el aviso y lleva de la base a la calle) +
+  memoria compartida en la base + el primero en terminar.
+
+  - La calle tiene 8 esquinas (avenidas 13 a 20): cada recolector trae 8
+    objetos y cada depositador deja 8 -> repetir 8, sin condiciones.
+
+  - La base (12,11) la usan los 4 robots, no el fiscalizador -> AreaPC, y
+    se bloquea en cada acceso.
+
+  - El depositador espera el aviso de SU recolector (nombrandolo, no con
+    *): si recibiera con *, el de flores podria recibir el aviso del
+    recolector de papeles e ir a buscar una flor que todavia no esta.
+
+  - El depositador arranca en la avenida 12, una antes de su calle:
+    primero mueve y despues deposita.
+
+  - Al terminar, cada depositador manda el numero de su equipo (1 =
+    flores, 2 = papeles). Cada equipo tiene su propio tipo de robot, asi
+    que el numero va fijo: no hace falta repartir ids.
+
+  - El fiscalizador: el primer mensaje que recibe es el ganador.
+  
+  - Configurar el entorno: al menos 8 flores en (10,12) y 8 papeles en
+    (10,10). }
+
+procesos
+  proceso DejarEnBase(E avIni:numero; E caIni:numero; E esFlor:boolean)
+  comenzar
+    BloquearEsquina(12,11)       {bloquear ANTES de ir}
+    Pos(12,11)
+    si (esFlor)
+      depositarFlor
+    sino
+      depositarPapel
+    Pos(avIni,caIni)
+    LiberarEsquina(12,11)        {liberar DESPUES de salir}
+  fin
+
+  proceso TomarDeBase(E esFlor:boolean)
+  variables
+    av,ca:numero
+  comenzar
+    av:= PosAv
+    ca:= PosCa
+    BloquearEsquina(12,11)
+    Pos(12,11)
+    si (esFlor)
+      tomarFlor
+    sino
+      tomarPapel
+    Pos(av,ca)
+    LiberarEsquina(12,11)
+  fin
+
+areas
+  { equipo azul: flores }
+  azulRec: AreaP(10,12,11,12)
+  azulDep: AreaP(12,12,20,12)
+  { equipo verde: papeles }
+  verdeRec: AreaP(10,10,11,10)
+  verdeDep: AreaP(12,10,20,10)
+  base: AreaPC(12,11,12,11)
+  areaF: AreaP(20,11,20,11)
+
+robots
+  robot RecolectorFlores
+  variables
+    esFlor:boolean
+  comenzar
+    esFlor:= V
+    repetir 8
+      Pos(10,12)                 {fuente de flores}
+      tomarFlor
+      DejarEnBase(11,12,esFlor)
+      EnviarMensaje(V,DA)        {aviso a mi depositador: hay una flor}
+  fin
+
+  robot RecolectorPapeles
+  variables
+    esFlor:boolean
+  comenzar
+    esFlor:= F
+    repetir 8
+      Pos(10,10)                 {fuente de papeles}
+      tomarPapel
+      DejarEnBase(11,10,esFlor)
+      EnviarMensaje(V,DV)        {aviso a mi depositador: hay un papel}
+  fin
+
+  robot DepositadorFlores
+  variables
+    ok,esFlor:boolean
+  comenzar
+    esFlor:= V
+    derecha
+    repetir 8
+      RecibirMensaje(ok,RA)      {espero que MI recolector deje una flor}
+      TomarDeBase(esFlor)
+      mover
+      depositarFlor
+    EnviarMensaje(1,Rf)          {termine: equipo 1}
+  fin
+
+  robot DepositadorPapeles
+  variables
+    ok,esFlor:boolean
+  comenzar
+    esFlor:= F
+    derecha
+    repetir 8
+      RecibirMensaje(ok,RV)
+      TomarDeBase(esFlor)
+      mover
+      depositarPapel
+    EnviarMensaje(2,Rf)          {termine: equipo 2}
+  fin
+
+  robot Fiscalizador
+  variables
+    ganador,otro:numero
+  comenzar
+    RecibirMensaje(ganador,*)    {el primero que termina}
+    RecibirMensaje(otro,*)
+    Informar(ganador)
+  fin
+
+variables
+  RA: RecolectorFlores
+  DA: DepositadorFlores
+  RV: RecolectorPapeles
+  DV: DepositadorPapeles
+  Rf: Fiscalizador
+
+comenzar
+  AsignarArea(RA,azulRec)
+  AsignarArea(DA,azulDep)
+  AsignarArea(RV,verdeRec)
+  AsignarArea(DV,verdeDep)
+  AsignarArea(RA,base)
+  AsignarArea(DA,base)
+  AsignarArea(RV,base)
+  AsignarArea(DV,base)
+  AsignarArea(Rf,areaF)
+  Iniciar(RA,11,12)
+  Iniciar(DA,12,12)
+  Iniciar(RV,11,10)
+  Iniciar(DV,12,10)
+  Iniciar(Rf,20,11)
+fin

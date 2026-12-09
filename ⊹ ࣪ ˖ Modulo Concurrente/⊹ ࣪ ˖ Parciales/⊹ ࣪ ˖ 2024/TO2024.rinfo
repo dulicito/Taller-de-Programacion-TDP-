@@ -1,0 +1,218 @@
+programa apellido_nombre
+{ ENUNCIADO - 2024 Turno O - Modulo Programacion Concurrente
+
+  IMPORTANTE: Utilice apellido_nombre como nombre del programa y como
+  nombre del archivo.
+
+  Se organizo una competencia entre el equipo A y el equipo B. Cada equipo
+  consta de dos robots que deben realizar por etapas el perimetro de un
+  cuadrado de (20x20) como muestra la figura, recogiendo todas las flores.
+  Cuando un robot de cada equipo completa su etapa debe: (1) avisarle a su
+  companiero para que continue con la segunda etapa (esto es solo para el
+  primer robot de cada equipo); (2) luego, ambos deben enviar a un robot
+  fiscalizador la cantidad de flores juntadas y ademas, (3) deberan
+  depositar de a una las flores juntadas en la esquina (20,20).
+
+  Al finalizar la competencia, el robot fiscalizador debe informar la
+  cantidad de flores del equipo que junto mas flores.
+
+  El robot1 del equipo A inicia en (1,1) y el robot2 en (11,10). El robot1
+  del equipo B inicia en (23,1) y el robot2 en (11,10). El robot
+  fiscalizador inicia en (50,50).
+
+  Referencia del diagrama: ejemplo donde un equipo (dos robots) completaron
+  un cuadrado de 10x10. }
+
+{ RESOLUCION
+  MODELO: passing the baton dentro de cada equipo + aviso al fiscalizador
+  ANTES de depositar + deposito DE A UNA en (20,20) + suma por equipo.
+
+  - ERRATAS: el robot2 del equipo B no puede arrancar en (11,10), la misma
+    esquina que el robot2 del A; y "20x20" no coincide con las esquinas de
+    inicio ni con la figura (10x10).
+    SUPUESTO: cuadrados de 10x10 (como la figura y las esquinas del
+    equipo A) y robot2 del equipo B en (33,10): el equipo A corrido 22
+    avenidas, igual que el robot1 del B en (23,1).
+
+  - Cuadrado A: (1,1)..(11,11). Cuadrado B: (23,1)..(33,11).
+    El robot1 sube por la izquierda y recorre arriba (21 esquinas).
+    El robot2 baja por la derecha y recorre abajo (19 esquinas).
+    21 + 19 = 40 = perimetro completo, y nunca pisan la misma esquina
+    -> AreaP (dos por robot, porque el recorrido es en L).
+
+  - La posta va SOLO de ida: el robot1 avisa y no espera respuesta. El
+    robot2 espera el aviso de SU companiero (nombrandolo, no con *).
+
+  - Orden pedido: (1) aviso al companiero, (2) id + cantidad al
+    fiscalizador, (3) deposito de a una.
+
+  - ids: A1=1, A2=2, B1=3, B2=4. Ids 1 y 2 = equipo A; 3 y 4 = equipo B.
+
+  - El fiscalizador informa cuando tiene las 4 cantidades.
+  
+  - AREAS: (20,20) la usan los 4 robots y no el fiscalizador -> AreaPC. }
+
+procesos
+  {-------------------- PROCESOS DE LOS ROBOTS --------------------}
+  proceso JuntarFlores(ES flores:numero)
+  comenzar
+    mientras (HayFlorEnLaEsquina)
+      tomarFlor
+      flores:= flores+1
+  fin
+
+  proceso Lado(E esquinas:numero; ES flores:numero)
+  comenzar
+    repetir esquinas
+      JuntarFlores(flores)
+      mover
+  fin
+
+  proceso DepositarDeAUna(E flores:numero)
+  variables
+    av,ca:numero
+  comenzar
+    av:= PosAv
+    ca:= PosCa
+    repetir flores
+      BloquearEsquina(20,20)     {bloquear ANTES de ir}
+      Pos(20,20)
+      depositarFlor
+      Pos(av,ca)
+      LiberarEsquina(20,20)      {liberar DESPUES de salir}
+  fin
+
+  proceso AvisarFiscal(E id:numero; E flores:numero)
+  comenzar
+    EnviarMensaje(id,Rf)
+    EnviarMensaje(flores,Rf)
+  fin
+
+  {-------------------- PROCESOS DEL FISCALIZADOR --------------------}
+  proceso EnviarIds
+  comenzar
+    EnviarMensaje(1,A1)
+    EnviarMensaje(2,A2)
+    EnviarMensaje(3,B1)
+    EnviarMensaje(4,B2)
+  fin
+
+  proceso SumarEquipos(ES totA:numero; ES totB:numero)
+  variables
+    id,cant:numero
+  comenzar
+    repetir 4
+      RecibirMensaje(id,*)
+      si (id = 1)
+        RecibirMensaje(cant,A1)
+      sino
+        si (id = 2)
+          RecibirMensaje(cant,A2)
+        sino
+          si (id = 3)
+            RecibirMensaje(cant,B1)
+          sino
+            RecibirMensaje(cant,B2)
+      si (id < 3)
+        totA:= totA+cant
+      sino
+        totB:= totB+cant
+  fin
+
+areas
+  { equipo A }
+  a1Izq: AreaP(1,1,1,11)
+  a1Arr: AreaP(2,11,11,11)
+  a2Der: AreaP(11,1,11,10)
+  a2Aba: AreaP(2,1,10,1)
+  { equipo B }
+  b1Izq: AreaP(23,1,23,11)
+  b1Arr: AreaP(24,11,33,11)
+  b2Der: AreaP(33,1,33,10)
+  b2Aba: AreaP(24,1,32,1)
+  areaF: AreaP(50,50,50,50)
+  deposito: AreaPC(20,20,20,20)
+
+robots
+  robot Primero
+  { sube por el lado izquierdo y recorre el de arriba }
+  variables
+    id,flores:numero
+  comenzar
+    flores:= 0
+    RecibirMensaje(id,Rf)
+    Lado(10,flores)              {lado izquierdo}
+    derecha
+    Lado(10,flores)              {lado de arriba}
+    JuntarFlores(flores)         {esquina superior derecha}
+    si (id = 1)                  {(1) aviso a mi companiero}
+      EnviarMensaje(V,A2)
+    sino
+      EnviarMensaje(V,B2)
+    AvisarFiscal(id,flores)      {(2) cantidad al fiscalizador}
+    DepositarDeAUna(flores)      {(3) deposito}
+  fin
+
+  robot Segundo
+  { baja por el lado derecho y recorre el de abajo }
+  variables
+    id,flores:numero
+    ok:boolean
+  comenzar
+    flores:= 0
+    RecibirMensaje(id,Rf)
+    si (id = 2)                  {espero a MI companiero}
+      RecibirMensaje(ok,A1)
+    sino
+      RecibirMensaje(ok,B1)
+    derecha
+    derecha                      {mira al sur}
+    Lado(9,flores)               {lado derecho}
+    derecha                      {mira al oeste}
+    Lado(9,flores)               {lado de abajo}
+    JuntarFlores(flores)         {ultima esquina}
+    AvisarFiscal(id,flores)      {(2)}
+    DepositarDeAUna(flores)      {(3)}
+  fin
+
+  robot Fiscalizador
+  variables
+    totA,totB:numero
+  comenzar
+    totA:= 0
+    totB:= 0
+    EnviarIds
+    SumarEquipos(totA,totB)      {espera las 4 cantidades}
+    si (totA > totB)
+      Informar(totA)
+    sino
+      Informar(totB)
+  fin
+
+variables
+  Rf: Fiscalizador
+  A1: Primero
+  A2: Segundo
+  B1: Primero
+  B2: Segundo
+
+comenzar
+  AsignarArea(Rf,areaF)
+  AsignarArea(A1,a1Izq)
+  AsignarArea(A1,a1Arr)
+  AsignarArea(A2,a2Der)
+  AsignarArea(A2,a2Aba)
+  AsignarArea(B1,b1Izq)
+  AsignarArea(B1,b1Arr)
+  AsignarArea(B2,b2Der)
+  AsignarArea(B2,b2Aba)
+  AsignarArea(A1,deposito)
+  AsignarArea(A2,deposito)
+  AsignarArea(B1,deposito)
+  AsignarArea(B2,deposito)
+  Iniciar(Rf,50,50)
+  Iniciar(A1,1,1)
+  Iniciar(A2,11,10)
+  Iniciar(B1,23,1)
+  Iniciar(B2,33,10)
+fin

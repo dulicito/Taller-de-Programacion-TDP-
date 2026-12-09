@@ -1,0 +1,210 @@
+programa apellido_nombre
+{ ENUNCIADO - Redictado 09/06/2025, Tema 2 (A) - Modulo Concurrente
+
+  Cuatro robots corredores deben jugar una carrera. En una primera etapa
+  deben juntar flores hasta llegar al area de descanso. En la segunda etapa
+  deben juntar papeles. Un robot fiscalizador le dice a cada corredor
+  cuantos pasos avanzar en cada movimiento (de uno a tres, elegido al
+  azar); finalizado su movimiento debe juntar todos los objetos que
+  corresponda en la esquina donde quedo ubicado.
+
+  Los cuatro robots deben llegar al area de descanso antes de comenzar la
+  segunda etapa, la cual la deben iniciar en la avenida 25. Al finalizar,
+  el fiscalizador debe informar que robot llego primero en la primera
+  etapa y quien en la segunda.
+
+  Datos de la figura: corredor 1 inicia en (10,12), corredor 2 en (10,10),
+  corredor 3 en (10,8), corredor 4 en (10,6). Fiscalizador en (20,15).
+
+  Area de descanso: avenidas 20 a 25. Segunda etapa desde la avenida 25.
+  Meta: avenida 40. }
+
+{ RESOLUCION
+  MODELO: CLIENTE/SERVIDOR (el corredor pide pasos y espera la respuesta)
+  + BARRERA CON COORDINADOR (el fiscalizador) entre las dos etapas + el
+  primero en llegar en cada etapa.
+
+  - Los corredores avanzan hacia la derecha por su calle.
+
+  - PROTOCOLO (todos los mensajes al fiscalizador son id + booleano):
+      id, V = "dame pasos"      id, F = "llegue"
+    El fiscalizador no sabe cuantos pedidos hay (dependen del azar), asi
+    que atiende hasta contar 4 llegadas. La primera F es el ganador.
+
+  - Se avisa la llegada EN ESE MOMENTO (no al final de todo).
+
+  - BARRERA: cuando el fiscalizador conto las 4 llegadas de la etapa 1, les
+    vuelve a mandar los ids (como el EnviarIds del ejemplo de clase 2)
+    para avisar que arranca la etapa 2. Ningun corredor puede pedir pasos
+    de la etapa 2 antes de eso: los mensajes de las dos etapas no se
+    mezclan.
+
+  - Etapa 1: se llega como mucho a la avenida 22 (sale de la 19 con 3
+    pasos): siempre queda dentro del descanso.
+    Etapa 2: si los pasos pasan la avenida 40, el corredor se frena en la
+    meta (mueve solo si PosAv < 40).
+
+  - Se junta despues de cada movimiento, incluida la esquina de llegada.
+    La esquina inicial de cada etapa no se procesa (ahi no termino ningun
+    movimiento).
+    
+  - AREAS: cada corredor usa solo su calle (avenidas 10 a 40) -> AreaP, no
+    se bloquea nada. Fiscalizador -> AreaP. }
+
+procesos
+  {-------------------- PROCESOS DE LOS CORREDORES --------------------}
+  proceso JuntarFlores
+  comenzar
+    mientras (HayFlorEnLaEsquina)
+      tomarFlor
+  fin
+
+  proceso JuntarPapeles
+  comenzar
+    mientras (HayPapelEnLaEsquina)
+      tomarPapel
+  fin
+
+  proceso PedirPasos(E id:numero; ES pasos:numero)
+  variables
+    pide:boolean
+  comenzar
+    pide:= V
+    EnviarMensaje(id,Rf)
+    EnviarMensaje(pide,Rf)       {V = dame pasos}
+    RecibirMensaje(pasos,Rf)
+  fin
+
+  proceso AvisarLlegada(E id:numero)
+  variables
+    pide:boolean
+  comenzar
+    pide:= F
+    EnviarMensaje(id,Rf)
+    EnviarMensaje(pide,Rf)       {F = llegue}
+  fin
+
+  proceso Etapa1(E id:numero)
+  variables
+    pasos:numero
+  comenzar
+    mientras (PosAv < 20)
+      PedirPasos(id,pasos)
+      repetir pasos
+        mover
+      si (PosAv > 19)            {llegue: aviso EN ESE MOMENTO}
+        AvisarLlegada(id)
+      JuntarFlores
+  fin
+
+  proceso Etapa2(E id:numero)
+  variables
+    pasos:numero
+  comenzar
+    mientras (PosAv < 40)
+      PedirPasos(id,pasos)
+      repetir pasos
+        si (PosAv < 40)          {no pasa la meta}
+          mover
+      si (PosAv = 40)
+        AvisarLlegada(id)
+      JuntarPapeles
+  fin
+
+  {-------------------- PROCESOS DEL FISCALIZADOR --------------------}
+  proceso EnviarIds
+  comenzar
+    EnviarMensaje(1,R1)
+    EnviarMensaje(2,R2)
+    EnviarMensaje(3,R3)
+    EnviarMensaje(4,R4)
+  fin
+
+  proceso AtenderEtapa(ES primero:numero)
+  variables
+    id,pasos,llegados:numero
+    pide:boolean
+  comenzar
+    llegados:= 0
+    mientras (llegados < 4)
+      RecibirMensaje(id,*)
+      si (id = 1)
+        RecibirMensaje(pide,R1)
+      sino
+        si (id = 2)
+          RecibirMensaje(pide,R2)
+        sino
+          si (id = 3)
+            RecibirMensaje(pide,R3)
+          sino
+            RecibirMensaje(pide,R4)
+      si (pide)
+        Random(pasos,1,3)
+        si (id = 1)
+          EnviarMensaje(pasos,R1)
+        sino
+          si (id = 2)
+            EnviarMensaje(pasos,R2)
+          sino
+            si (id = 3)
+              EnviarMensaje(pasos,R3)
+            sino
+              EnviarMensaje(pasos,R4)
+      sino
+        llegados:= llegados+1
+        si (llegados = 1)        {el primero que llego}
+          primero:= id
+  fin
+
+areas
+  area1: AreaP(10,12,40,12)
+  area2: AreaP(10,10,40,10)
+  area3: AreaP(10,8,40,8)
+  area4: AreaP(10,6,40,6)
+  areaF: AreaP(20,15,20,15)
+
+robots
+  robot Corredor
+  variables
+    id,ca:numero
+  comenzar
+    ca:= PosCa
+    derecha                      {mira hacia el este}
+    RecibirMensaje(id,Rf)
+    Etapa1(id)
+    RecibirMensaje(id,Rf)        {barrera: llegaron los 4, puedo seguir}
+    Pos(25,ca)                   {la etapa 2 arranca en la avenida 25}
+    Etapa2(id)
+  fin
+
+  robot Fiscalizador
+  variables
+    primero1,primero2:numero
+  comenzar
+    EnviarIds
+    AtenderEtapa(primero1)
+    EnviarIds                    {barrera: arranca la etapa 2}
+    AtenderEtapa(primero2)
+    Informar(primero1)
+    Informar(primero2)
+  fin
+
+variables
+  Rf: Fiscalizador
+  R1: Corredor
+  R2: Corredor
+  R3: Corredor
+  R4: Corredor
+
+comenzar
+  AsignarArea(Rf,areaF)
+  AsignarArea(R1,area1)
+  AsignarArea(R2,area2)
+  AsignarArea(R3,area3)
+  AsignarArea(R4,area4)
+  Iniciar(Rf,20,15)
+  Iniciar(R1,10,12)
+  Iniciar(R2,10,10)
+  Iniciar(R3,10,8)
+  Iniciar(R4,10,6)
+fin
