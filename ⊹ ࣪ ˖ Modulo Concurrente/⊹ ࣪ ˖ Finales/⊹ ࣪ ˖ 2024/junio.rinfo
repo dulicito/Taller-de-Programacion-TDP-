@@ -162,3 +162,91 @@ procesos
       si (id = 1)
         RecibirMensaje(enc1,BF)
       sino
+        RecibirMensaje(enc2,BP)
+  fin
+
+areas
+  juego: AreaPC(1,1,5,5)
+  inicioEF: AreaP(6,1,6,1)
+  inicioBF: AreaP(6,2,6,2)
+  inicioEP: AreaP(6,3,6,3)
+  inicioBP: AreaP(6,4,6,4)
+  inicioF: AreaP(6,5,6,5)
+
+robots
+  robot Escondedor
+  variables
+    id,avIni,caIni:numero
+  comenzar
+    avIni:= PosAv
+    caIni:= PosCa
+    RecibirMensaje(id,Rf)
+    repetir 2
+      Esconder(id,avIni,caIni)
+    EnviarMensaje(id,Rf)         {aviso: ya escondi mis 2 objetos}
+  fin
+
+  robot Buscador
+  variables
+    id,avIni,caIni,enc:numero
+    seguir:boolean
+  comenzar
+    avIni:= PosAv
+    caIni:= PosCa
+    enc:= 0
+    RecibirMensaje(id,Rf)
+    RecibirMensaje(seguir,Rf)    {el primer V llega despues de esconder}
+    mientras (seguir)
+      Buscar(id,avIni,caIni,enc)
+      RecibirMensaje(seguir,Rf)  {V = otra ronda, F = fin}
+  fin
+
+  robot Fiscalizador
+  variables
+    enc1,enc2,ganador:numero
+    seguir:boolean
+  comenzar
+    enc1:= 0
+    enc2:= 0
+    EnviarIds
+    EsperarEscondedores          {barrera}
+    seguir:= V
+    mientras (seguir)
+      EnviarMensaje(V,BF)        {arranca una ronda}
+      EnviarMensaje(V,BP)
+      EnviarEsquinas
+      RecibirInformes(enc1,enc2)
+      si ((enc1 = 2) | (enc2 = 2))
+        seguir:= F
+    EnviarMensaje(F,BF)          {fin del juego para los dos}
+    EnviarMensaje(F,BP)
+    si (enc1 = 2)
+      ganador:= 1                {FLOR (tambien en empate)}
+    sino
+      ganador:= 2                {PAPEL}
+    Informar(ganador)
+  fin
+
+variables
+  Rf: Fiscalizador
+  EF: Escondedor
+  EP: Escondedor
+  BF: Buscador
+  BP: Buscador
+
+comenzar
+  AsignarArea(Rf,inicioF)
+  AsignarArea(EF,inicioEF)
+  AsignarArea(BF,inicioBF)
+  AsignarArea(EP,inicioEP)
+  AsignarArea(BP,inicioBP)
+  AsignarArea(EF,juego)
+  AsignarArea(EP,juego)
+  AsignarArea(BF,juego)
+  AsignarArea(BP,juego)
+  Iniciar(EF,6,1)
+  Iniciar(BF,6,2)
+  Iniciar(EP,6,3)
+  Iniciar(BP,6,4)
+  Iniciar(Rf,6,5)
+fin

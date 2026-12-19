@@ -1,17 +1,13 @@
 programa apellido_nombre
 { ENUNCIADO - Final 23/06/2026 - Modulo Concurrente
-
   Realice un programa formado por 4 robots corredores y un jefe.
   Los corredores deben colaborar para juntar todos los papeles que existen
   en la esquina (5,5). Para eso, cada corredor toma de a un papel por vez.
-
   Apenas cada corredor detecta que en la esquina (5,5) no hay mas papeles,
   comenzara a recorrer su avenida juntando todas las flores. Este
   recorrido termina al llegar a calle 10.
-
   Para finalizar, el jefe debe informar: el robot que junto mas papeles de
   la esquina (5,5) y el robot que junto mas flores en su recorrido.
-  
   El jefe inicia en (1,1). El corredor 1 inicia en (8,1) y recorre la
   avenida 8. El corredor 2 inicia en (10,1) y recorre la avenida 10. El
   corredor 3 inicia en (12,1) y recorre la avenida 12. El corredor 4
@@ -165,3 +161,18 @@ variables
   R4: Corredor
 
 comenzar
+  AsignarArea(Rj,areaJ)
+  AsignarArea(R1,av8)
+  AsignarArea(R2,av10)
+  AsignarArea(R3,av12)
+  AsignarArea(R4,av14)
+  AsignarArea(R1,esquina)
+  AsignarArea(R2,esquina)
+  AsignarArea(R3,esquina)
+  AsignarArea(R4,esquina)
+  Iniciar(Rj,1,1)
+  Iniciar(R1,8,1)
+  Iniciar(R2,10,1)
+  Iniciar(R3,12,1)
+  Iniciar(R4,14,1)
+fin
