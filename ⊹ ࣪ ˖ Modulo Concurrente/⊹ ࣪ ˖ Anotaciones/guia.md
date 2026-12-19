@@ -7,7 +7,7 @@ Seguir los pasos **en orden**: primero se piensa, después se escribe código.
 importante1: para aprobar se debe tener bien el pasaje de mensajes y memoria compartida,se puede defender el parcial si se tiene bien esto, caso contrario no se puede defender el parcial, y no, no vas a desaprobar por poner mal las areas.
 
 importante2: no confiar en el entorno, guardar por las dudas en un .txt 
----
+
 
 ## Índice
 
